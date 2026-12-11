@@ -196,6 +196,26 @@ public class MainActivity extends Activity {
             return out.toString();
         }
 
+
+        @JavascriptInterface
+        public void saveData(String json) {
+            try {
+                java.io.File tmp = new java.io.File(getFilesDir(), "data.json.tmp");
+                java.io.FileOutputStream fo = new java.io.FileOutputStream(tmp);
+                fo.write(json.getBytes("UTF-8")); fo.close();
+                tmp.renameTo(new java.io.File(getFilesDir(), "data.json"));
+            } catch (Exception e) { }
+        }
+
+        @JavascriptInterface
+        public String loadData() {
+            try {
+                java.io.File f = new java.io.File(getFilesDir(), "data.json");
+                if (!f.exists()) return "";
+                return read(new java.io.FileInputStream(f), 20_000_000);
+            } catch (Exception e) { return ""; }
+        }
+
         @JavascriptInterface
         public String resolve(String url) {
             String cur = url;
