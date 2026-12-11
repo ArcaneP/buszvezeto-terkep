@@ -15,6 +15,11 @@ import android.webkit.GeolocationPermissions;
 import android.webkit.JavascriptInterface;
 import java.net.HttpURLConnection;
 import java.net.URL;
+import java.net.URLDecoder;
+import java.io.InputStream;
+import java.io.ByteArrayOutputStream;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebResourceResponse;
@@ -133,6 +138,56 @@ public class MainActivity extends Activity {
             return out[0];
         }
 
+
+        /** Google Térkép (rövid) link → pontos hely. JSON: {lat,lon,name,url} vagy {error,url}. */
+        @JavascriptInterface
+        public String locate(String url) {
+            JSONObject out = new JSONObject();
+            String cur = url.trim();
+            try {
+                for (int i = 0; i < 12; i++) {
+                    double[] c = coords(cur);
+                    if (c != null) return ok(out, c, nameFrom(cur, null), cur);
+                    HttpURLConnection h = (HttpURLConnection) new URL(cur).openConnection();
+                    h.setInstanceFollowRedirects(false);
+                    h.setConnectTimeout(10000);
+                    h.setReadTimeout(15000);
+                    h.setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android 14; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Mobile Safari/537.36");
+                    h.setRequestProperty("Accept-Language", "hu-HU,hu;q=0.9,en;q=0.8");
+                    h.setRequestProperty("Cookie", "CONSENT=YES+cb.20240101-00-p0.hu+FX+000; SOCS=CAESEwgDEgk0ODE3Nzk3MjQaAmh1IAEaBgiA_LyaBg");
+                    int code = h.getResponseCode();
+                    String loc = h.getHeaderField("Location");
+                    if (code >= 300 && code < 400 && loc != null) {
+                        h.disconnect();
+                        cur = new URL(new URL(cur), loc).toString();
+                        // EU süti-hozzájárulás oldal: a valódi cím a "continue" paraméterben van
+                        if (cur.contains("consent.google")) {
+                            Matcher m = Pattern.compile("[?&]continue=([^&]+)").matcher(cur);
+                            if (m.find()) cur = URLDecoder.decode(m.group(1), "UTF-8");
+                        }
+                        continue;
+                    }
+                    InputStream in = code >= 400 ? h.getErrorStream() : h.getInputStream();
+                    String body = in == null ? "" : read(in, 3_000_000);
+                    h.disconnect();
+                    double[] b = coordsInBody(body);
+                    if (b != null) return ok(out, b, nameFrom(cur, body), cur);
+                    if (cur.contains("consent.google")) {
+                        Matcher m = Pattern.compile("name=\"continue\" value=\"([^\"]+)\"").matcher(body);
+                        if (m.find()) { cur = m.group(1).replace("&amp;", "&"); continue; }
+                    }
+                    out.put("error", "nincs koordináta az oldalon (HTTP " + code + ")");
+                    out.put("url", cur);
+                    return out.toString();
+                }
+                out.put("error", "túl sok átirányítás");
+                out.put("url", cur);
+            } catch (Exception e) {
+                try { out.put("error", e.getClass().getSimpleName() + ": " + e.getMessage()); out.put("url", cur); } catch (Exception x) { }
+            }
+            return out.toString();
+        }
+
         @JavascriptInterface
         public String resolve(String url) {
             String cur = url;
@@ -154,5 +209,49 @@ public class MainActivity extends Activity {
             } catch (Exception e) { }
             return cur;
         }
+    }
+
+    private static boolean inHu(double la, double lo) { return la > 45.5 && la < 48.8 && lo > 15.9 && lo < 23.1; }
+    private static double[] firstHu(Pattern p, String s) {
+        Matcher m = p.matcher(s);
+        while (m.find()) {
+            try { double a = Double.parseDouble(m.group(1)), b = Double.parseDouble(m.group(2)); if (inHu(a, b)) return new double[]{a, b}; } catch (Exception e) { }
+        }
+        return null;
+    }
+    private static final Pattern P3D = Pattern.compile("!3d(-?\\d+\\.\\d+)!4d(-?\\d+\\.\\d+)");
+    private static final Pattern PAT = Pattern.compile("@(-?\\d+\\.\\d+),(-?\\d+\\.\\d+)");
+    private static final Pattern PQ = Pattern.compile("(?:center|markers|ll|q|query|destination)=(-?\\d+\\.\\d+)(?:%2C|,|%252C)\\s*(-?\\d+\\.\\d+)");
+    private static final Pattern PARR = Pattern.compile("\\[null,null,(-?\\d+\\.\\d+),(-?\\d+\\.\\d+)\\]");
+    private static double[] coords(String u) {
+        String d = u;
+        try { d = URLDecoder.decode(u, "UTF-8"); } catch (Exception e) { }
+        double[] c = firstHu(P3D, d); if (c == null) c = firstHu(PQ, u); if (c == null) c = firstHu(PQ, d); if (c == null) c = firstHu(PAT, d);
+        return c;
+    }
+    private static double[] coordsInBody(String b) {
+        String s = b.replace("\\u0026", "&").replace("&amp;", "&");
+        double[] c = firstHu(P3D, s); if (c == null) c = firstHu(PQ, s); if (c == null) c = firstHu(PARR, s); if (c == null) c = firstHu(PAT, s);
+        return c;
+    }
+    private static String nameFrom(String u, String body) {
+        try {
+            Matcher m = Pattern.compile("/place/([^/@?]+)").matcher(u);
+            if (m.find()) return URLDecoder.decode(m.group(1).replace("+", " "), "UTF-8");
+            if (body != null) {
+                Matcher t = Pattern.compile("<meta content=\"([^\"]+)\" (?:itemprop=\"name\"|property=\"og:title\")").matcher(body);
+                if (t.find()) return t.group(1).replace("&amp;", "&");
+            }
+        } catch (Exception e) { }
+        return "";
+    }
+    private static String ok(JSONObject o, double[] c, String name, String url) {
+        try { o.put("lat", c[0]); o.put("lon", c[1]); o.put("name", name == null ? "" : name); o.put("url", url); } catch (Exception e) { }
+        return o.toString();
+    }
+    private static String read(InputStream in, int max) throws java.io.IOException {
+        ByteArrayOutputStream bo = new ByteArrayOutputStream(); byte[] buf = new byte[16384]; int n;
+        while ((n = in.read(buf)) > 0 && bo.size() < max) bo.write(buf, 0, n);
+        return bo.toString("UTF-8");
     }
 }

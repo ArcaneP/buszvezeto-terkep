@@ -1184,6 +1184,7 @@ $('#pkForm').onsubmit=async e=>{
   // Google Térkép link / koordináta beillesztve?
   const g=await coordsFromText(q);
   if(g){box.innerHTML='';$('#pkQ').value='';await applyLink(g);return}
+  if(/^https?:\/\//i.test(q)){box.innerHTML='';return}
   await Promise.allSettled([both(q),arcgis(q).then(a=>a.forEach(add)).catch(e=>errs.push('ArcGIS: '+e.message))]);
   const used=q;
   if(hint)res.sort((a,b)=>hav(hint,[a.lat,a.lon])-hav(hint,[b.lat,b.lon]));
@@ -1219,6 +1220,15 @@ async function coordsFromText(s){
   if(r){const pn=/\/place\/([^/@]+)/.exec(s);if(pn)try{r.name=decodeURIComponent(pn[1].replace(/\+/g,' '))}catch(e){}return r}
   const url=(/https?:\/\/\S+/.exec(s)||[])[0];
   if(url&&/goo\.gl|google\./.test(url)){
+    if(window.Native&&Native.locate){
+      toast('Google-link feloldása…',20000);guideStep('Google-link feloldása… (pár másodperc)');
+      await sleep(80);
+      let j=null;try{j=JSON.parse(Native.locate(url)||'{}')}catch(e){j={error:String(e)}}
+      if(j&&typeof j.lat==='number'){guideStep('');return{lat:j.lat,lon:j.lon,name:j.name||''}}
+      toast('A linkből nem sikerült kiolvasni a helyet',5000);
+      guideStep('<b>Nem sikerült a linkből kiolvasni a helyet.</b><br><small>'+esc((j&&j.error)||'ismeretlen hiba')+'<br>'+esc(((j&&j.url)||'').slice(0,160))+'</small><br>Ezt a képernyőt küldd el nekem. Addig: a Google Térképen nyomd hosszan a megállót, és a fent megjelenő koordinátát (pl. 47.85, 19.79) másold be ide.');
+      return null;
+    }
     if(window.Native&&Native.resolve){
       toast('Google-link feloldása…',8000);
       let fin='';try{fin=Native.resolve(url)||''}catch(e){}
