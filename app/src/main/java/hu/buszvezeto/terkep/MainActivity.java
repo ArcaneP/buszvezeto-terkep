@@ -6,7 +6,12 @@ import android.content.pm.PackageManager;
 import android.os.Build;
 import android.os.Bundle;
 import android.view.WindowManager;
+import android.content.Intent;
+import android.net.Uri;
 import android.webkit.GeolocationPermissions;
+import android.webkit.JavascriptInterface;
+import java.net.HttpURLConnection;
+import java.net.URL;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebResourceResponse;
@@ -50,6 +55,13 @@ public class MainActivity extends Activity {
             public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
                 return loader.shouldInterceptRequest(request.getUrl());
             }
+            @Override
+            public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
+                Uri u = request.getUrl();
+                if ("appassets.androidplatform.net".equals(u.getHost())) return false;
+                try { startActivity(new Intent(Intent.ACTION_VIEW, u)); } catch (Exception e) { }
+                return true;
+            }
         });
         web.setWebChromeClient(new WebChromeClient() {
             @Override
@@ -58,6 +70,7 @@ public class MainActivity extends Activity {
             }
         });
 
+        web.addJavascriptInterface(new NativeBridge(), "Native");
         web.loadUrl("https://appassets.androidplatform.net/assets/index.html");
     }
 
@@ -74,5 +87,37 @@ public class MainActivity extends Activity {
     public void onBackPressed() {
         if (web != null && web.canGoBack()) web.goBack();
         else super.onBackPressed();
+    }
+
+    /** Kis híd a weboldal felé: külső app megnyitása, rövid (Google) linkek feloldása. */
+    private class NativeBridge {
+        @JavascriptInterface
+        public void openUrl(String url) {
+            runOnUiThread(() -> {
+                try { startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url))); } catch (Exception e) { }
+            });
+        }
+
+        @JavascriptInterface
+        public String resolve(String url) {
+            String cur = url;
+            try {
+                for (int i = 0; i < 8; i++) {
+                    HttpURLConnection c = (HttpURLConnection) new URL(cur).openConnection();
+                    c.setInstanceFollowRedirects(false);
+                    c.setConnectTimeout(8000);
+                    c.setReadTimeout(8000);
+                    c.setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/120 Mobile Safari/537.36");
+                    int code = c.getResponseCode();
+                    String loc = c.getHeaderField("Location");
+                    c.disconnect();
+                    if (code >= 300 && code < 400 && loc != null) {
+                        cur = new URL(new URL(cur), loc).toString();
+                        if (cur.contains("@") || cur.contains("!3d") || cur.contains("q=")) break;
+                    } else break;
+                }
+            } catch (Exception e) { }
+            return cur;
+        }
     }
 }
