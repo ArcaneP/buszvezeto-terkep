@@ -62,6 +62,17 @@ body.prev #rbtns{bottom:calc(230px + env(safe-area-inset-bottom))}
 #apr{position:absolute;left:50%;top:42%;transform:translate(-50%,-50%) scale(.9);z-index:40;background:rgba(18,24,31,.94);color:#fff;border:3px solid #ffb300;border-radius:22px;padding:18px 26px;text-align:center;box-shadow:var(--shadow);opacity:0;pointer-events:none;transition:opacity .25s,transform .25s;max-width:86vw}
 #apr.on{opacity:1;transform:translate(-50%,-50%) scale(1)}
 #apr small{display:block;color:#ffb300;font-weight:800;text-transform:uppercase;letter-spacing:.06em;font-size:13px;margin-bottom:6px}#apr b{font-size:26px;line-height:1.2}
+#pickbar{display:none;position:absolute;left:8px;right:8px;top:calc(8px + env(safe-area-inset-top));z-index:45;background:var(--panel);border-radius:18px;box-shadow:var(--shadow);padding:10px}
+#pickbar.on{display:block}
+#pickbar .pt{font-size:13px;color:var(--mut);margin:0 4px 8px}#pickbar .pt b{color:var(--ink)}
+#pickbar form{display:flex;gap:6px}
+#pickbar input{flex:1;min-width:0;font:inherit;font-size:17px;padding:11px 12px;border-radius:12px;border:1px solid var(--line);background:var(--chip);color:var(--ink)}
+#pickbar button{border:0;border-radius:12px;padding:0 14px;font-weight:800;background:var(--acc);color:#fff;font-size:17px}#pickbar #pkX{background:var(--chip);color:var(--ink)}
+#pkRes{max-height:44vh;overflow:auto;margin-top:6px}
+#pkRes .pr{display:flex;align-items:center;gap:8px;padding:10px 6px;border-top:1px solid var(--line)}
+#pkRes .pr .rn{flex:1;min-width:0;cursor:pointer}#pkRes .pr .rn b{display:block}#pkRes .pr .rn small{color:var(--mut);font-size:12.5px}
+#pkRes .pr button{padding:9px 12px;font-size:14px}
+.pkpin{font-size:34px;line-height:1;filter:drop-shadow(0 2px 3px rgba(0,0,0,.6))}
 /* demo bar */
 #demobar{display:none;position:absolute;left:8px;right:8px;bottom:calc(98px + env(safe-area-inset-bottom));z-index:11;background:var(--panel);box-shadow:var(--shadow);border-radius:16px;padding:8px 10px;align-items:center;gap:8px;font-size:14px}
 #demobar.on{display:flex}#demobar input[type=range]{flex:1;min-width:0}
@@ -148,6 +159,9 @@ body.prev #rbtns{bottom:calc(230px + env(safe-area-inset-bottom))}
 </div>
 <div id="modal"></div>
 <div id="toast"></div>
+<div id="pickbar"><div class="pt">Kijelölés: <b id="pkName"></b> – keresd meg, aztán bökj a térképen a buszikonra vagy a helyre</div>
+<form id="pkForm"><input id="pkQ" type="search" placeholder="Cím vagy megálló keresése…" autocomplete="off"><button type="submit">🔍</button><button type="button" id="pkX">✕</button></form>
+<div id="pkRes"></div></div>
 <div id="apr"></div>
 
 <script>/**
@@ -1004,7 +1018,7 @@ async function overpassStops(st){
   return null;
 }
 /* ---- élő megállóhelyek: MINDIG a térkép adataiból, nem mentjük ---- */
-let LIVE={},PH={},GEOM=null,MATCHED=false;
+let LIVE={},PH={},GEOM=null,MATCHED=false,ALLC=[],pkMk=null;
 function cleanRaw(R){const o=JSON.parse(JSON.stringify(R));delete o.geom;delete o.mt;delete o.est;delete o.refined;delete o.missing;o.stops.forEach(s=>{delete s.alt;delete s.miss;delete s.pend;delete s.both;if(s.v!==3){delete s.v;delete s.mapName}});return o}
 function runRaw(){
   const R=JSON.parse(JSON.stringify(RAW));delete R.geom;
@@ -1044,7 +1058,7 @@ async function matchFromMap(){
     const ov=await ovP;
     const cands=all.map(c=>{const tk=nameTokens(c.name);return Object.assign({tk:tk,key:tk.join(' '),src:'map'},c)});
     (ov||[]).forEach(c=>{const tk=nameTokens(c.alias||c.name);cands.push(Object.assign({},c,{tk:tk,key:nameTokens(c.name).join(' ')}))});
-    const L2={};
+    ALLC=cands;const L2={};
     st.forEach((s,i)=>{
       const tk=nameTokens(s.pickName||s.n);let best=null,bs=-1;
       if(s.v===3&&!s.pickName){L2[i]={pts:[[s.lat,s.lon]],P:[s.lat,s.lon],name:'(kézzel kijelölve)'};return}
@@ -1088,10 +1102,39 @@ function startPick(i){
   [i-1,i+1,i-2,i+2].forEach(k=>{if(LIVE[k]){b.extend([LIVE[k].P[1],LIVE[k].P[0]]);n++}});
   if(!n){const s=RAW.stops[i];b.extend([s.lon,s.lat])}
   map.fitBounds(b,{padding:80,maxZoom:15.5,pitch:0,bearing:0,duration:600});
-  toast('Bökj a(z) „'+RAW.stops[i].n+'” buszikonjára a térképen',9000);
+  $('#pkName').textContent=RAW.stops[i].n;$('#pkQ').value=RAW.stops[i].n;$('#pkRes').innerHTML='';$('#pickbar').classList.add('on');
 }
+function endPick(){S.pick=null;$('#pickbar').classList.remove('on');if(pkMk){pkMk.remove();pkMk=null}}
+$('#pkX').onclick=()=>{endPick();toast('Kijelölés megszakítva',2000)};
+$('#pkForm').onsubmit=async e=>{
+  e.preventDefault();const q=$('#pkQ').value.trim();if(!q)return;$('#pkQ').blur();
+  const box=$('#pkRes');box.innerHTML='<div class="pr"><div class="rn"><small>Keresés…</small></div></div>';
+  const res=[],tk=nameTokens(q),i=S.pick,hint=RAW.stops[i]?[RAW.stops[i].lat,RAW.stops[i].lon]:null,seen=[];
+  // 1) buszmegállók a térkép adataiból
+  ALLC.forEach(c=>{const s=nameSim(tk,c.tk);if(s<0.5)return;if(seen.some(x=>x.name===c.name&&hav([x.lat,x.lon],[c.lat,c.lon])<30))return;seen.push(c);res.push({bus:1,name:c.name,sub:'Buszmegálló'+(hint?' · '+fmtD(hav(hint,[c.lat,c.lon]))+' a becsült helytől':''),lat:c.lat,lon:c.lon,sc:s-(hint?hav(hint,[c.lat,c.lon])/50000:0)})});
+  res.sort((a,b)=>b.sc-a.sc);res.splice(8);
+  // 2) címkeresés (OpenStreetMap)
+  try{
+    const st=RAW.stops,lats=st.map(s=>s.lat),lons=st.map(s=>s.lon);
+    const vb=[Math.min.apply(0,lons)-0.1,Math.max.apply(0,lats)+0.1,Math.max.apply(0,lons)+0.1,Math.min.apply(0,lats)-0.1].join(',');
+    const r=await fetchT('https://nominatim.openstreetmap.org/search?format=json&limit=8&countrycodes=hu&accept-language=hu&viewbox='+vb+'&q='+encodeURIComponent(q),15000);
+    (await r.json()).forEach(x=>{const isBus=x.type==='bus_stop'||x.class==='highway'&&x.type==='bus_stop';res.push({bus:isBus?1:0,name:x.name||x.display_name.split(',')[0],sub:x.display_name,lat:+x.lat,lon:+x.lon})});
+  }catch(err){}
+  if(!res.length){box.innerHTML='<div class="pr"><div class="rn"><small>Nincs találat</small></div></div>';return}
+  box.innerHTML=res.map((x,k)=>'<div class="pr"><div class="rn" data-go="'+k+'"><b>'+(x.bus?'🚏 ':'📍 ')+esc(x.name)+'</b><small>'+esc(x.sub||'')+'</small></div>'+(x.bus?'<button data-set="'+k+'">Ez az</button>':'')+'</div>').join('');
+  box.onclick=ev=>{
+    const g=ev.target.closest('[data-go]'),s=ev.target.closest('[data-set]');
+    if(s){const x=res[+s.dataset.set];endPickSet({lat:x.lat,lng:x.lon},x.name);return}
+    if(g){const x=res[+g.dataset.go];box.innerHTML='';
+      if(pkMk)pkMk.remove();const el=document.createElement('div');el.className='pkpin';el.textContent='📍';
+      pkMk=new maplibregl.Marker({element:el,anchor:'bottom'}).setLngLat([x.lon,x.lat]).addTo(map);
+      map.flyTo({center:[x.lon,x.lat],zoom:17,pitch:0,bearing:0,duration:800,padding:{top:0,bottom:0,left:0,right:0}});
+      toast('Most bökj a térképen a buszikonra vagy a pontos helyre',5000)}
+  };
+};
+function endPickSet(ll,name){$('#pickbar').classList.remove('on');if(pkMk){pkMk.remove();pkMk=null}finishPick(ll,name)}
 async function finishPick(ll,name){
-  const i=S.pick;S.pick=null;const s=RAW.stops[i];
+  const i=S.pick;S.pick=null;$('#pickbar').classList.remove('on');if(pkMk){pkMk.remove();pkMk=null}const s=RAW.stops[i];
   s.lat=+ll.lat.toFixed(6);s.lon=+ll.lng.toFixed(6);s.v=3;if(name)s.pickName=name;else delete s.pickName;
   LIVE[i]={pts:[[s.lat,s.lon]],P:[s.lat,s.lon],name:name||'(kézzel kijelölve)'};
   saveRaw();redraw();
