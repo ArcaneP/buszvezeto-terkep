@@ -3,6 +3,8 @@ on:
   push:
     branches: [main, master]
   workflow_dispatch:
+permissions:
+  contents: write
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -21,3 +23,10 @@ jobs:
         with:
           name: buszvezeto-terkep-apk
           path: app/build/outputs/apk/debug/app-debug.apk
+      - name: Kiadás (letölthető APK)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp app/build/outputs/apk/debug/app-debug.apk buszvezeto-terkep.apk
+          gh release delete latest --yes --cleanup-tag || true
+          gh release create latest buszvezeto-terkep.apk --title "Buszvezetői térkép" --notes "Legfrissebb APK. Telepítés előtt engedélyezd az ismeretlen forrásból való telepítést." --target "${{ github.sha }}"
