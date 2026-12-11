@@ -241,7 +241,9 @@ public class MainActivity extends Activity {
     private static double[] coordsInBody(String b) {
         String s = b.replace("\\u0026", "&").replace("\\u003d", "=").replace("&amp;", "&");
         double[] c = firstHu(P3D, s);
-        if (c == null) { Matcher m = PAIS.matcher(s); if (m.find()) { try { double lo = Double.parseDouble(m.group(1)), la = Double.parseDouble(m.group(2)); if (inHu(la, lo)) c = new double[]{la, lo}; } catch (Exception e) { } } } if (c == null) c = firstHu(PQ, s); if (c == null) c = firstHu(PARR, s); if (c == null) c = firstHu(PAT, s);
+        // az APP_INITIALIZATION_STATE a nézet közepe (lehet a saját helyed is!) – csak legvégső esetben
+        if (c == null) c = firstHu(PQ, s); if (c == null) c = firstHu(PARR, s); if (c == null) c = firstHu(PAT, s);
+        if (c == null) { Matcher m = PAIS.matcher(s); if (m.find()) { try { double lo = Double.parseDouble(m.group(1)), la = Double.parseDouble(m.group(2)); if (inHu(la, lo)) c = new double[]{la, lo}; } catch (Exception e) { } } }
         return c;
     }
     private static String nameFrom(String u, String body) {

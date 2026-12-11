@@ -380,7 +380,7 @@ function applyTheme(){
   if(styles[want]&&curStyle!==want){curStyle=want;mapReady=false;map.setStyle(styles[want],{diff:false})}
 }
 const routeFC=c=>({type:'FeatureCollection',features:cur.path.map((p,k)=>({type:'Feature',properties:{passed:k<c?1:0},geometry:{type:'LineString',coordinates:p.map(q=>[q[1],q[0]])}}))});
-const stopsFC=(c,nx)=>{const F=[];cur.stops.forEach((s,i)=>{if(s.miss||s.pend)return;const pr={i:i,passed:i<=c?1:0,next:i===nx?1:0,tr:s.tr?1:0};(s.alt&&s.alt.length?s.alt:[[s.lat,s.lon]]).forEach(q=>F.push({type:'Feature',properties:pr,geometry:{type:'Point',coordinates:[q[1],q[0]]}}))});return{type:'FeatureCollection',features:F}};
+const stopsFC=(c,nx)=>{const F=[];cur.stops.forEach((s,i)=>{if(s.miss||s.pend)return;const pr={man:RAW.stops[i]&&RAW.stops[i].v===3?1:0,i:i,passed:i<=c?1:0,next:i===nx?1:0,tr:s.tr?1:0};(s.alt&&s.alt.length?s.alt:[[s.lat,s.lon]]).forEach(q=>F.push({type:'Feature',properties:pr,geometry:{type:'Point',coordinates:[q[1],q[0]]}}))});return{type:'FeatureCollection',features:F}};
 map.on('style.load',()=>{
   if(!curStyle)return;
   map.addSource('route',{type:'geojson',data:{type:'FeatureCollection',features:[]}});
@@ -390,9 +390,9 @@ map.on('style.load',()=>{
   map.addLayer({id:'route-line',type:'line',source:'route',layout:{'line-cap':'round','line-join':'round'},paint:{'line-color':['case',['==',['get','passed'],1],'#6f7f90','#3db4ff'],'line-width':W(3.5,9,22)}});
   map.addLayer({id:'stops-circle',type:'circle',source:'stops',paint:{
     'circle-radius':['interpolate',['linear'],['zoom'],8,3.5,14,7,18,12],
-    'circle-color':['case',['==',['get','next'],1],'#ffb300',['==',['get','passed'],1],'#8796a5','#ffffff'],
+    'circle-color':['case',['==',['get','next'],1],'#ffb300',['==',['get','man'],1],'#c77dff',['==',['get','passed'],1],'#8796a5','#ffffff'],
     'circle-stroke-width':3,
-    'circle-stroke-color':['case',['==',['get','tr'],1],'#ffb300','#0b6bff']}});
+    'circle-stroke-color':['case',['==',['get','man'],1],'#5a189a',['==',['get','tr'],1],'#ffb300','#0b6bff']}});
   map.addSource('near',{type:'geojson',data:nearData});
   map.addLayer({id:'near-line',type:'line',source:'near',layout:{'line-cap':'round'},paint:{'line-color':'#ff9800','line-width':4,'line-dasharray':[1.5,1.5]}});
   try{
@@ -433,9 +433,16 @@ function syncNearBtn(){const b=$('#btnNear'),dr=S.mode==='drive',on=dr?settings.
 function syncFollowUI(){syncNearBtn();$('#btnRecenter').classList.toggle('on',!S.follow);$('#btnTilt').classList.toggle('on',!!settings.rot)}
 
 function openStopPopup(i){
-  const s=cur.stops[i];const d=document.createElement('div');
-  d.innerHTML='<b>'+esc(s.n)+'</b><br>'+hhmm(s.a)+(s.d>s.a?' → '+hhmm(s.d):'')+(s.km!=null?' · '+s.km+' km':'')+(s.mapName?'<br><small>Térképen: '+esc(s.mapName)+(s.both?' ✓✓':'')+'</small>':(s.miss?'<br><small style="color:#ff9800">⚠ nincs a térképen</small>':''))+'<div class="pbtn"><button>📍 Ez a következő megálló</button></div>';
-  d.querySelector('button').onclick=()=>{forceCur(i-1);popup&&popup.remove()};
+  const s=cur.stops[i],man=RAW.stops[i]&&RAW.stops[i].v===3;const d=document.createElement('div');
+  d.innerHTML='<b>'+esc(s.n)+'</b><br>'+hhmm(s.a)+(s.d>s.a?' → '+hhmm(s.d):'')+(s.km!=null?' · '+s.km+' km':'')+
+    (man?'<br><small style="color:#c77dff">✋ Kézzel megadott hely'+(RAW.stops[i].pickName?' ('+esc(RAW.stops[i].pickName)+')':'')+'<br>'+s.lat.toFixed(6)+', '+s.lon.toFixed(6)+'</small>':(s.mapName?'<br><small>Térképen: '+esc(s.mapName)+(s.both?' ✓✓':'')+'</small>':''))+
+    '<div class="pbtn"><button data-b="next">📍 Ez a következő megálló</button></div>'+
+    '<div class="pbtn"><button data-b="edit" style="background:#7b2cbf">✏️ Hely módosítása (koordináta / link)</button></div>'+
+    (man?'<div class="pbtn"><button data-b="reset" style="background:#444">↺ Vissza a térkép szerinti helyre</button></div>':'');
+  d.addEventListener('click',e=>{const b=e.target.closest('[data-b]');if(!b)return;popup&&popup.remove();
+    if(b.dataset.b==='next')forceCur(i-1);
+    else if(b.dataset.b==='edit')startPick(i);
+    else if(b.dataset.b==='reset'){const r=RAW.stops[i],B=BUILTIN.find(x=>x.id===RAW.id);delete r.v;delete r.pickName;if(B&&B.stops[i]){r.lat=B.stops[i].lat;r.lon=B.stops[i].lon}saveRaw();MATCHED=false;LIVE={};matchFromMap();toast('Visszaállítva – a helyet újra a térképről veszem',3500)}});
   if(popup)popup.remove();
   popup=new maplibregl.Popup({offset:14}).setLngLat([s.lon,s.lat]).setDOMContent(d).addTo(map);
 }
@@ -579,7 +586,7 @@ function buildList(){
   const legHead=l=>{const lg=cur.legs[l];return lg?'<div class="sep">'+esc(lg.name||('Szakasz '+(l+1)))+(lg.info?' · '+esc(lg.info):'')+'</div>':''};
   h+=legHead(0);
   st.forEach((s,i)=>{
-    h+='<div class="row" data-i="'+i+'"><div class="t">'+hhmm(s.a)+(s.d-s.a>0.5?'<small>→ '+hhmm(s.d)+'</small>':'')+'</div><div class="n"><b>'+esc(s.n)+'</b>'+(s.miss?'<small style="color:#ff9800">⚠ nincs a térképen </small>':'')+(s.km!=null?'<small>'+s.km+' km</small>':'')+'</div></div>';
+    h+='<div class="row" data-i="'+i+'"><div class="t">'+hhmm(s.a)+(s.d-s.a>0.5?'<small>→ '+hhmm(s.d)+'</small>':'')+'</div><div class="n"><b>'+esc(s.n)+'</b>'+(RAW.stops[i]&&RAW.stops[i].v===3?'<small style="color:#c77dff">✋ kézi hely </small>':'')+(s.miss?'<small style="color:#ff9800">⚠ nincs a térképen </small>':'')+(s.km!=null?'<small>'+s.km+' km</small>':'')+'</div></div>';
     if(s.tr&&i<st.length-1)h+=legHead(s.leg+1);
   });
   $('#list').innerHTML=h;lastNext=-2;
@@ -1125,13 +1132,43 @@ function startPick(i){
   if(!n){const s=RAW.stops[i];b.extend([s.lon,s.lat])}
   map.fitBounds(b,{padding:80,maxZoom:15.5,pitch:0,bearing:0,duration:600});
   try{localStorage.setItem('bk.pick',JSON.stringify({r:RAW.id,i:i}))}catch(e){}
-  G_OPENED=false;guideStep('');$('#pkP').classList.remove('pulse2');$('#pkName').textContent=RAW.stops[i].n;$('#pkQ').value=RAW.stops[i].n;$('#pkRes').innerHTML='';$('#pickbar').classList.add('on');
+  G_OPENED=false;guideStep('');$('#pkP').classList.remove('pulse2');$('#pkName').textContent=RAW.stops[i].n;$('#pkQ').value=(RAW.stops[i].v===3||LIVE[i])&&cur&&cur.stops[i]?cur.stops[i].lat.toFixed(6)+', '+cur.stops[i].lon.toFixed(6):RAW.stops[i].n;$('#pkRes').innerHTML='';$('#pickbar').classList.add('on');
 }
 function endPick(){try{localStorage.removeItem('bk.pick')}catch(e){}S.pick=null;$('#pickbar').classList.remove('on');if(pkMk){pkMk.remove();pkMk=null}}
 $('#pkG').onclick=openGoogle;
 let lastClip='';
+async function revTown(lat,lon){
+  const vals=[];
+  try{const r=await fetchT('https://nominatim.openstreetmap.org/reverse?format=json&zoom=14&accept-language=hu&lat='+lat.toFixed(6)+'&lon='+lon.toFixed(6),12000);const j=await r.json();const a=j.address||{};
+    ['city','town','village','municipality','suburb','city_district','hamlet','neighbourhood'].forEach(k=>{if(a[k])vals.push(a[k])})}catch(e){}
+  if(!vals.length){try{const r=await fetchT('https://photon.komoot.io/reverse?lat='+lat.toFixed(6)+'&lon='+lon.toFixed(6),12000);const j=await r.json();const pr=((j.features||[])[0]||{}).properties||{};
+    ['city','town','village','district','locality','name'].forEach(k=>{if(pr[k])vals.push(pr[k])})}catch(e){}}
+  return vals;
+}
+/* a hely ellenőrzése: egyezik-e a település, és nincs-e messze a szomszéd megállóktól */
+async function checkPlace(i,lat,lon){
+  const st=RAW.stops,s=st[i],town=nameTokens(s.n)[0]||'';
+  const probs=[];
+  const vals=await revTown(lat,lon);
+  let townOk=null;
+  if(vals.length){townOk=vals.some(v=>{const tk=nameTokens(v);return tk[0]===town||tk.join('')===town||levR(tk[0]||'',town)>=0.85})}
+  if(townOk===false)probs.push('ez a hely itt van: <b>'+esc(vals[0])+'</b>, a megálló pedig <b>'+esc(nameTokens(s.n)[0]?s.n.split(/[ ,(]/)[0]:'')+'</b> településen');
+  const tk=cur&&cur.tripKm;
+  [i-1,i+1].forEach(k=>{if(!LIVE[k]||!tk)return;const d=hav([lat,lon],LIVE[k].P),lim=Math.max(2500,Math.abs(tk[k]-tk[i])*1000*1.6+1500);if(d>lim)probs.push('túl messze ('+fmtD(d)+') van a szomszéd megállótól: '+esc(st[k].n))});
+  return{ok:!probs.length&&townOk!==false,probs:probs,town:vals[0]||'',checked:vals.length>0};
+}
 async function applyLink(g){
   if(S.pick==null)return;
+  const pi=S.pick;guideStep('Ellenőrzöm a helyet…');
+  const chk=await checkPlace(pi,g.lat,g.lon);
+  if(!chk.ok){
+    if(!g.exact){
+      guideStep('<b>Nem sikerült: a linkből kapott hely nem stimmel.</b><br>'+chk.probs.join('<br>')+'<br><b>Kérem a koordinátát:</b> a Google Térképen nyomd hosszan a megállót, másold ki a fent megjelenő számokat (pl. 47.881, 19.828), és illeszd be ide.');
+      toast('A link rossz helyre mutat – add meg a koordinátát',5000);return;
+    }
+    if(!confirm('Figyelem: '+chk.probs.join('; ').replace(/<[^>]+>/g,'')+'.\n\nMégis ide teszed a megállót?')){guideStep('Rendben, nem mentettem. Illeszd be a helyes koordinátát.');return}
+  }
+  guideStep('');
   let best=null,bd=g.exact?-1:40;ALLC.forEach(c=>{if(c.src!=='map')return;const d=hav([g.lat,g.lon],[c.lat,c.lon]);if(d<bd){bd=d;best=c}});
   const nm=RAW.stops[S.pick].n;
   if(best)await finishPick({lat:best.lat,lng:best.lon},best.name);else await finishPick({lat:g.lat,lng:g.lon},null);
@@ -1154,7 +1191,7 @@ $('#pkP').onclick=async()=>{
 };
 window.__clip=txt=>{if(S.pick!=null&&txt&&txt!==lastClip){lastClip=txt;if(!useClip(txt)&&G_OPENED)guideStep('A vágólapon nem Google Térkép link van. A Google Térképen: koppints a megállóra → <b>Megosztás</b> → <b>Link másolása</b>.')}};
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&S.pick!=null&&!(window.Native&&Native.clipboard)){try{navigator.clipboard.readText().then(t=>window.__clip(t)).catch(()=>{})}catch(e){}}});
-$('#pkQ').addEventListener('input',e=>{const v=e.target.value;const pc=plainCoords(v);if(pc&&S.pick!=null){e.target.value='';applyLink(pc)}else if(/^https?:\/\/\S*(goo\.gl|google\.)\S+$/.test(v.trim()))useClip(v)});
+$('#pkQ').addEventListener('input',e=>{if(e.inputType&&e.inputType!=='insertFromPaste')return;const v=e.target.value;const pc=plainCoords(v);if(pc&&S.pick!=null){applyLink(pc)}else if(/^https?:\/\/\S*(goo\.gl|google\.)\S+$/.test(v.trim()))useClip(v)});
 $('#pkX').onclick=()=>{endPick();toast('Kijelölés megszakítva',2000)};
 $('#pkForm').onsubmit=async e=>{
   e.preventDefault();const q=$('#pkQ').value.trim();if(!q)return;$('#pkQ').blur();
