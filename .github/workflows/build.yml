@@ -18,15 +18,15 @@ jobs:
         with:
           gradle-version: '8.9'
       - name: APK építése
-        run: gradle assembleDebug --no-daemon
+        run: gradle assembleDebug --no-daemon -Pvc=${{ github.run_number }} -Pvn=1.${{ github.run_number }}
       - uses: actions/upload-artifact@v4
         with:
           name: buszvezeto-terkep-apk
           path: app/build/outputs/apk/debug/app-debug.apk
-      - name: Kiadás (letölthető APK)
+      - name: Új kiadás (letölthető APK)
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          cp app/build/outputs/apk/debug/app-debug.apk buszvezeto-terkep.apk
-          gh release delete latest --yes --cleanup-tag || true
-          gh release create latest buszvezeto-terkep.apk --title "Buszvezetői térkép" --notes "Legfrissebb APK. Telepítés előtt engedélyezd az ismeretlen forrásból való telepítést." --target "${{ github.sha }}"
+          TAG="v1.${{ github.run_number }}"
+          cp app/build/outputs/apk/debug/app-debug.apk "buszvezeto-terkep-$TAG.apk"
+          gh release create "$TAG" "buszvezeto-terkep-$TAG.apk" --title "Buszvezetői térkép $TAG" --notes "Új verzió. Telepítés előtt engedélyezd az ismeretlen forrásból való telepítést; a régi verzió fölé frissít." --target "${{ github.sha }}" --latest

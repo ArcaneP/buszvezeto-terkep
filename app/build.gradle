@@ -7,8 +7,16 @@ android {
         applicationId 'hu.buszvezeto.terkep'
         minSdk 24
         targetSdk 34
-        versionCode 1
-        versionName '1.0'
+        versionCode (project.findProperty('vc') ?: '1') as Integer
+        versionName (project.findProperty('vn') ?: '1.0')
+    }
+    signingConfigs {
+        debug {
+            storeFile file('debug.keystore')
+            storePassword 'android'
+            keyAlias 'androiddebugkey'
+            keyPassword 'android'
+        }
     }
     buildTypes { release { minifyEnabled false } }
     compileOptions {
