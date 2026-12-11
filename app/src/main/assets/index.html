@@ -289,16 +289,42 @@ function getRaw(id){return store.routes[id]||BUILTIN.find(r=>r.id===id)}
 function allRoutes(){const m={};BUILTIN.forEach(r=>m[r.id]=r);Object.keys(store.routes).forEach(k=>m[k]=store.routes[k]);return Object.keys(m).map(k=>m[k])}
 function saveRaw(){store.routes[RAW.id]=RAW;persist()}
 
-/* ============ map (MapLibre: forgatható, dönthető) ============ */
-const sfx=(window.devicePixelRatio||1)>=1.5?'@2x':'';
-const tl=sty=>['a','b','c','d'].map(s=>'https://'+s+'.basemaps.cartocdn.com/'+sty+'/{z}/{x}/{y}'+sfx+'.png');
-const mapStyle={version:8,sources:{
-  dark:{type:'raster',tiles:tl('dark_all'),tileSize:256,maxzoom:19,attribution:'© OpenStreetMap közreműködők © CARTO'},
-  light:{type:'raster',tiles:tl('light_all'),tileSize:256,maxzoom:19,attribution:'© OpenStreetMap közreműködők © CARTO'}},
-  layers:[{id:'bg',type:'background',paint:{'background-color':'#1a232c'}},
-    {id:'t-dark',type:'raster',source:'dark'},
-    {id:'t-light',type:'raster',source:'light',layout:{visibility:'none'}}]};
-const map=new maplibregl.Map({container:'map',style:mapStyle,center:[19.65,47.88],zoom:9,pitch:0,maxPitch:75,attributionControl:false,fadeDuration:0,dragRotate:true,touchPitch:true});
+/* ============ map (MapLibre: vektoros OpenFreeMap, kulcs nélkül) ============ */
+const STYLE_URL='https://tiles.openfreemap.org/styles/liberty';
+const styles={light:null,dark:null};let curStyle=null;
+function parseCol(s){
+  s=String(s).trim().toLowerCase();let r,g,b,a=1,m;
+  if(s==='white'){r=g=b=255}else if(s==='black'){r=g=b=0}
+  else if((m=/^#([0-9a-f]{3,8})$/.exec(s))){let h=m[1];if(h.length===3||h.length===4)h=h.split('').map(c=>c+c).join('');if(h.length!==6&&h.length!==8)return null;r=parseInt(h.substr(0,2),16);g=parseInt(h.substr(2,2),16);b=parseInt(h.substr(4,2),16);if(h.length===8)a=parseInt(h.substr(6,2),16)/255}
+  else if((m=/^rgba?\(([^)]+)\)$/.exec(s))){const q=m[1].split(/[\s,\/]+/).filter(Boolean).map(x=>x.endsWith('%')?parseFloat(x)*2.55:parseFloat(x));if(q.length<3||q.some(isNaN))return null;r=q[0];g=q[1];b=q[2];if(q[3]!=null)a=q[3]>1?q[3]/255:q[3]}
+  else if((m=/^hsla?\(([^)]+)\)$/.exec(s))){const q=m[1].split(/[\s,\/]+/).filter(Boolean).map(parseFloat);if(q.length<3||q.some(isNaN))return null;return[((q[0]%360)+360)%360,clamp(q[1]/100,0,1),clamp(q[2]/100,0,1),q[3]!=null?(q[3]>1?q[3]/255:q[3]):1]}
+  else return null;
+  r/=255;g/=255;b/=255;const mx=Math.max(r,g,b),mn=Math.min(r,g,b),l=(mx+mn)/2;let h=0,sat=0;
+  if(mx!==mn){const d=mx-mn;sat=l>0.5?d/(2-mx-mn):d/(mx+mn);h=mx===r?(g-b)/d+(g<b?6:0):mx===g?(b-r)/d+2:(r-g)/d+4;h*=60}
+  return[h,sat,l,a];
+}
+function hslStr(h,s,l,a){return 'hsla('+h.toFixed(1)+','+(s*100).toFixed(1)+'%,'+(l*100).toFixed(1)+'%,'+(+a.toFixed(3))+')'}
+const CMODE={'background-color':'fill','fill-color':'fill','fill-extrusion-color':'fill','text-halo-color':'fill','line-color':'line','circle-color':'line','circle-stroke-color':'line','fill-outline-color':'line','text-color':'text','icon-color':'text'};
+function mapL(l,mode){return mode==='fill'?0.07+0.17*(1-l):mode==='line'?0.17+0.17*l:clamp(0.97-0.5*l,0.45,0.98)}
+function recolor(v,mode){
+  if(typeof v==='string'){const c=parseCol(v);return c?hslStr(c[0],c[1]*0.75,mapL(c[2],mode),c[3]):v}
+  if(Array.isArray(v))return v.map(x=>recolor(x,mode));
+  if(v&&typeof v==='object'){const o={};for(const k in v)o[k]=recolor(v[k],mode);return o}
+  return v;
+}
+function darken(st){
+  const d=JSON.parse(JSON.stringify(st));
+  (d.layers||[]).forEach(L=>{if(!L.paint)return;for(const k in L.paint){const md=CMODE[k];if(md)L.paint[k]=recolor(L.paint[k],md)}});
+  return d;
+}
+async function loadStyles(){
+  try{
+    const r=await fetchT(STYLE_URL,20000);if(!r.ok)throw new Error('HTTP '+r.status);
+    const j=await r.json();if(!j.layers)throw new Error('hibás stílus');
+    styles.light=j;styles.dark=darken(j);applyTheme();
+  }catch(e){toast('A térkép nem tölthető le (internet kell) – újrapróbálom…',4000);setTimeout(loadStyles,8000)}
+}
+const map=new maplibregl.Map({container:'map',style:{version:8,sources:{},layers:[{id:'bg',type:'background',paint:{'background-color':'#1a232c'}}]},center:[19.65,47.88],zoom:9,pitch:0,maxPitch:75,attributionControl:false,fadeDuration:0,dragRotate:true,touchPitch:true});
 map.addControl(new maplibregl.AttributionControl({compact:true}),'bottom-right');
 let mapReady=false,pendingFit=false,lastKey='',lblKey='',lbls=[],pulseMk=null,meMk=null,editMarks=[],meHead=0,camHead=0;
 
@@ -306,15 +332,13 @@ function applyTheme(){
   const dk=settings.theme==='dark';
   document.documentElement.dataset.theme=dk?'dark':'light';
   $('meta[name=theme-color]').content=dk?'#12181f':'#ffffff';
-  if(mapReady){
-    map.setLayoutProperty('t-dark','visibility',dk?'visible':'none');
-    map.setLayoutProperty('t-light','visibility',dk?'none':'visible');
-    map.setPaintProperty('bg','background-color',dk?'#1a232c':'#e5e9ec');
-  }
+  const want=dk?'dark':'light';
+  if(styles[want]&&curStyle!==want){curStyle=want;mapReady=false;map.setStyle(styles[want],{diff:false})}
 }
 const routeFC=c=>({type:'FeatureCollection',features:cur.path.map((p,k)=>({type:'Feature',properties:{passed:k<c?1:0},geometry:{type:'LineString',coordinates:p.map(q=>[q[1],q[0]])}}))});
 const stopsFC=(c,nx)=>({type:'FeatureCollection',features:cur.stops.map((s,i)=>({type:'Feature',properties:{i:i,passed:i<=c?1:0,next:i===nx?1:0,tr:s.tr?1:0},geometry:{type:'Point',coordinates:[s.lon,s.lat]}}))});
-map.on('load',()=>{
+map.on('style.load',()=>{
+  if(!curStyle)return;
   map.addSource('route',{type:'geojson',data:{type:'FeatureCollection',features:[]}});
   map.addSource('stops',{type:'geojson',data:{type:'FeatureCollection',features:[]}});
   const W=(a,b,c)=>['interpolate',['exponential',1.6],['zoom'],8,a,14,b,18,c];
@@ -325,11 +349,11 @@ map.on('load',()=>{
     'circle-color':['case',['==',['get','next'],1],'#ffb300',['==',['get','passed'],1],'#8796a5','#ffffff'],
     'circle-stroke-width':3,
     'circle-stroke-color':['case',['==',['get','tr'],1],'#ffb300','#0b6bff']}});
-  mapReady=true;applyTheme();
+  mapReady=true;
   if(S.edit)map.setLayoutProperty('stops-circle','visibility','none');
   lastKey='';lblKey='';
   if(pendingFit){pendingFit=false;fitRoute()}
-  render();
+  if(cur)render();
 });
 map.on('click',e=>{
   if(!mapReady||S.edit)return;
@@ -445,10 +469,10 @@ $('#pList').onclick=()=>openSheet();
 $('#pDemo').onclick=()=>startDemo();
 function setMode(m){S.mode=m;document.body.classList.toggle('prev',m==='prev');document.body.classList.toggle('drive',m==='drive')}
 function enterDrive(){
-  setMode('drive');S.follow=true;wantFlat=false;closeSheet();syncFollowUI();
+  startCompass();setMode('drive');S.follow=true;wantFlat=false;closeSheet();syncFollowUI();
   const p=curPos();
   if(p)followCam(p.P,p.head,p.speed,true);
-  else if(mapReady){const m=lastModel,i=clamp(m?m.next:0,0,cur.stops.length-1),s=cur.stops[i];S.follow=false;syncFollowUI();map.easeTo({center:[s.lon,s.lat],zoom:15.5,pitch:0,bearing:0,duration:700,padding:{top:0,bottom:0,left:0,right:0}});toast('Nincs GPS-jel – a menetrend szerint követem a megállókat',4000)}
+  else if(mapReady){const m=lastModel,i=clamp(m?m.next:0,0,cur.stops.length-1),s=cur.stops[i];map.easeTo({center:[s.lon,s.lat],zoom:15.5,pitch:0,bearing:0,duration:700,padding:{top:0,bottom:0,left:0,right:0}});toast('Nincs GPS-jel – a menetrend szerint követem a megállókat',4000)}
   render();
 }
 function exitDrive(){
@@ -467,6 +491,35 @@ let wl=null;
 async function setWake(on){try{if(on){wl=await navigator.wakeLock.request('screen');wl.addEventListener('release',()=>{wl=null})}else if(wl){await wl.release();wl=null}}catch(e){toast('A képernyő ébrentartása itt nem érhető el')}}
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&settings.wake&&!wl)setWake(true)});
 
+/* ============ iránytű (telefon szenzora, mint a Google-nél) ============ */
+const COMP={on:false,h:null,t:0,last:0};
+function compassHeading(a,b,g){
+  const d=Math.PI/180,x=b*d,y=g*d,z=a*d;
+  const cY=Math.cos(y),cZ=Math.cos(z),sX=Math.sin(x),sY=Math.sin(y),sZ=Math.sin(z);
+  const Vx=-cZ*sY-sZ*sX*cY,Vy=-sZ*sY+cZ*sX*cY;
+  if(Math.hypot(Vx,Vy)<0.35)return (360-a)%360;   // lapos telefon: a teteje felé mutat
+  let h=Math.atan2(Vx,Vy);if(h<0)h+=2*Math.PI;return h/d;
+}
+function onOri(e){
+  let h=null;
+  if(e.webkitCompassHeading!=null&&!isNaN(e.webkitCompassHeading))h=e.webkitCompassHeading;
+  else if(e.alpha!=null&&(e.absolute||e.type==='deviceorientationabsolute')&&e.beta!=null&&e.gamma!=null)h=compassHeading(e.alpha,e.beta,e.gamma);
+  if(h==null)return;
+  const so=(screen.orientation&&screen.orientation.angle)||0;h=(h+so)%360;
+  COMP.h=COMP.h==null?h:(COMP.h+angDiff(COMP.h,h)*0.3+360)%360;COMP.t=Date.now();COMP.on=true;
+  if(Date.now()-COMP.last<120)return;COMP.last=Date.now();
+  if(DEMO.on||compassOff())return;
+  meHead=COMP.h;if(meMk)meMk.setRotation(COMP.h);
+  if(S.follow&&S.mode==='drive'&&mapReady&&settings.tilt){camHead=COMP.h;map.easeTo({bearing:COMP.h,duration:200,easing:x=>x})}
+}
+function compassOff(){const sp=G.last&&Date.now()-G.last.t<5000?G.last.speed:null;return sp!=null&&sp>=2.2}
+let compassStarted=false;
+function startCompass(){
+  if(!compassStarted){compassStarted=true;window.addEventListener('deviceorientationabsolute',onOri,true);window.addEventListener('deviceorientation',onOri,true)}
+  try{if(typeof DeviceOrientationEvent!=='undefined'&&typeof DeviceOrientationEvent.requestPermission==='function'&&!COMP.asked){COMP.asked=true;DeviceOrientationEvent.requestPermission().then(r=>{if(r!=='granted')toast('Az iránytű nincs engedélyezve',3000)}).catch(()=>{COMP.asked=false})}}catch(e){}
+}
+document.addEventListener('pointerdown',startCompass,{once:true});
+
 /* ============ GPS ============ */
 function startGPS(){
   if(!navigator.geolocation){toast('Ez a böngésző nem támogatja a helymeghatározást');return}
@@ -482,7 +535,8 @@ function feed(lat,lon,acc,heading,speed){
   const dt=prev?(Date.now()-prev.t)/1000:0,dd=prev?hav(prev.P,P):0;
   if((speed==null||isNaN(speed))&&prev&&dt>0.2)speed=dd/dt;
   if((heading==null||isNaN(heading))&&prev&&dd>6)heading=bearing(prev.P,P);
-  if(speed!=null&&speed<1&&heading!=null&&prev)heading=meHead;   // álló járműnél ne ugráljon az irány
+  if(COMP.on&&Date.now()-COMP.t<2000&&(speed==null||speed<2.2))heading=COMP.h;
+  else if(speed!=null&&speed<1&&heading!=null&&prev)heading=meHead;   // álló járműnél ne ugráljon az irány
   G.last={P:P,acc:acc,t:Date.now(),speed:speed};
   updateMe(P,heading);trackProgress(P,acc);render();
   if(!DEMO.on)followCam(P,heading,speed);
@@ -892,12 +946,12 @@ function openEdit(){
 $('#btnMenu').onclick=openMenu;
 $('#estX').onclick=()=>{settings.hideBanner=true;persist();$('#est').classList.remove('on')};
 $('#estGo').onclick=()=>refine(true);
-applyTheme();syncFollowUI();
+document.documentElement.dataset.theme=settings.theme==='dark'?'dark':'light';syncFollowUI();
 const start=store.current&&getRaw(store.current)?store.current:BUILTIN[0].id;
-loadRoute(start);
+loadRoute(start);loadStyles();
 try{if(settings.wake&&navigator.wakeLock)setWake(true)}catch(e){}
 setTimeout(startGPS,600);
-window.BusApp={startGPS:startGPS,map:map,feed:feed,setNow:v=>{TEST.now=v;render()},model:()=>lastModel,route:()=>cur,reset:()=>{G.cur=null;G.last=null;G.onRoute=false;S.manual=null},demo:startDemo,demoT:v=>{DEMO.t=v;DEMO.paused=true;render()},state:()=>({G:G,S:S,DEMO:DEMO,ready:mapReady})};
+window.BusApp={comp:()=>({COMP:COMP,started:compassStarted}),startGPS:startGPS,map:map,feed:feed,setNow:v=>{TEST.now=v;render()},model:()=>lastModel,route:()=>cur,reset:()=>{G.cur=null;G.last=null;G.onRoute=false;S.manual=null},demo:startDemo,demoT:v=>{DEMO.t=v;DEMO.paused=true;render()},state:()=>({G:G,S:S,DEMO:DEMO,ready:mapReady})};
 })();
 </script>
 </body>
