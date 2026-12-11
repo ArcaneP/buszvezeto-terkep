@@ -975,14 +975,20 @@ async function pool(items,n,fn){let i=0;await Promise.all(Array.from({length:n},
 function lev(a,b){const m=a.length,n=b.length;if(!m||!n)return Math.max(m,n);let p=Array.from({length:n+1},(_,j)=>j);for(let i=1;i<=m;i++){const c=[i];for(let j=1;j<=n;j++)c[j]=Math.min(p[j]+1,c[j-1]+1,p[j-1]+(a[i-1]===b[j-1]?0:1));p=c}return p[n]}
 const levR=(a,b)=>1-lev(a,b)/Math.max(a.length,b.length,1);
 function nameSim(a,b){
+  // a: menetrendi név tokenjei, b: térképi név tokenjei
   const j=jacc(a,b),sa=new Set(a);let hit=0;b.forEach(x=>{if(sa.has(x))hit++});
   let s=Math.max(j,b.length>=2?0.9*hit/b.length:0);
   const ca=a.join(''),cb=b.join('');if(!cb)return s;
   if(ca===cb)return 1;
-  if(cb.length>=6&&ca.indexOf(cb)>=0)s=Math.max(s,0.85);        // pl. „Eperjes telep” ⊂ „Salgótarján Eperjestelep”
-  if(ca.length>=6&&cb.indexOf(ca)>=0)s=Math.max(s,0.85);
-  s=Math.max(s,levR(ca,cb)>=0.85?0.82:0);
-  if(a.length>1){const ra=a.slice(1).join('');if(ra.length>=5){if(ra===cb)s=Math.max(s,0.9);else if(levR(ra,cb)>=0.8)s=Math.max(s,0.78)}}   // település nélkül
+  const na=a.filter(x=>/\d/.test(x)).join(','),nb=b.filter(x=>/\d/.test(x)).join(',');
+  if(na&&nb&&na!==nb)return Math.min(s,0.3);   // eltérő házszám = másik megálló
+  // a térképi névből gyakran hiányzik a település (pl. „Újkúti, bejárati út” = „Buják Újkúti bejárati út”),
+  // vagy fordítva: elhagyom az elejéről a település szavait, és a maradéknak kell egyeznie
+  for(let k=1;k<=3;k++){
+    if(a.length>k){const ra=a.slice(k).join('');if(ra.length>=5){if(ra===cb)s=Math.max(s,0.9-0.02*(k-1));else if(levR(ra,cb)>=0.85)s=Math.max(s,0.8)}}
+    if(b.length>k){const rb=b.slice(k).join('');if(rb.length>=5){if(rb===ca)s=Math.max(s,0.88);else if(levR(rb,ca)>=0.85)s=Math.max(s,0.78)}}
+  }
+  if(levR(ca,cb)>=0.85)s=Math.max(s,0.82);   // apró írásbeli eltérés (pl. Eperjestelep / Eperjes telep)
   return s;
 }
 async function overpassStops(st){
