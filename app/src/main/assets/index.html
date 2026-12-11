@@ -71,6 +71,8 @@ body.rdo #rdrop{display:block}
 #rdrop .rfoot{display:flex;gap:8px;padding:10px 12px;border-top:1px solid rgba(255,255,255,.14)}
 #rdrop .rfoot button,#rdrop .rfoot label{flex:1;text-align:center;background:rgba(255,255,255,.14);color:#fff;border:0;border-radius:12px;padding:10px;font-weight:700;font-size:14px;cursor:pointer}
 #rdrop .rfoot .go{background:#fff;color:var(--ban)}
+#rdrop .rfoot .plus{flex:0 0 44px;font-size:24px;padding:4px 0;border-radius:50%;height:44px}
+#rdrop .delyes{background:#d93a30;color:#fff;border:0;border-radius:10px;padding:8px 10px;font-weight:800;font-size:13px}#rdrop .delno{background:rgba(255,255,255,.18);color:#fff;border:0;border-radius:10px;padding:8px 10px;font-size:13px}
 #rdrop textarea{display:block;width:calc(100% - 24px);margin:4px 12px 0;min-height:150px;font:12.5px/1.35 ui-monospace,Menlo,Consolas,monospace;background:rgba(0,0,0,.22);color:#fff;border:1px solid rgba(255,255,255,.25);border-radius:12px;padding:8px}
 #rdrop .rhelp{padding:12px 16px 6px;font-size:13px;opacity:.92;line-height:1.4}#rdrop .rhelp code{background:rgba(0,0,0,.22);border-radius:5px;padding:1px 4px}
 #ban1.appr{background:#ffb300;color:#1a1200;justify-content:center;text-align:center}
@@ -302,7 +304,7 @@ function toast(msg,ms){const t=$('#toast');t.textContent=msg;t.classList.add('on
 
 /* ============ state ============ */
 const KEY='buszkovet.v1';
-const BUILTIN=[{"id":"salgotarjan-bujak","name":"Salgótarján → Buják","desc":"menetrendek.hu · átszállás Jobbágyiban (3261/1)","est":1,"legs":[{"name":"1. szakasz","info":"Salgótarján → Jobbágyi"},{"name":"3261/1","info":"VOLÁN · iskolai előadási napokon"}],"stops":[{"n":"Salgótarján autóbusz-állomás","arr":"06:25","lat":48.08794,"lon":19.78327,"leg":0,"dep":"06:40","km":37.2},{"n":"Salgótarján Eperjestelep","arr":"06:42","lat":48.08302,"lon":19.77497,"leg":0,"km":38.8,"bo":1},{"n":"Salgótarján baglyasaljai felüljáró","arr":"06:44","lat":48.07381,"lon":19.76732,"leg":0,"km":39.9,"bo":1},{"n":"Salgótarján (Zagyvapálfalva), felüljáró","arr":"06:46","lat":48.06439,"lon":19.7654,"leg":0,"km":41.2,"bo":1},{"n":"Salgótarján szécsényi útelágazás","arr":"06:47","lat":48.05797,"lon":19.76413,"leg":0,"km":41.9,"bo":1},{"n":"Vizslás Újlak","arr":"06:52","lat":48.02906,"lon":19.78167,"leg":0,"km":46.2,"bo":1},{"n":"Bátonyterenye (Kisterenye), Bányatelep","arr":"06:55","lat":48.0145,"lon":19.79826,"leg":0,"km":48.5,"bo":1},{"n":"Bátonyterenye (Kisterenye), ózdi útelágazás","arr":"06:57","lat":48.00379,"lon":19.80145,"leg":0,"km":49.8,"bo":1},{"n":"Bátonyterenye ipari park","arr":"06:59","lat":47.99073,"lon":19.79539,"leg":0,"km":51.6,"bo":1},{"n":"Bátonyterenye Sulyom-hegy","arr":"07:01","lat":47.9766,"lon":19.78774,"leg":0,"km":53.4,"bo":1},{"n":"Mátraverebély szentkúti elágazás","arr":"07:04","lat":47.97275,"lon":19.7603,"leg":0,"km":55.7},{"n":"Tar Sámsonházai elágazás","arr":"07:08","lat":47.96204,"lon":19.7268,"leg":0,"km":58.9},{"n":"Mátraszőlős faluszéle","arr":"07:12","lat":47.94491,"lon":19.68915,"leg":0,"km":62.8},{"n":"Pásztó bejárati út","arr":"07:16","lat":47.92607,"lon":19.67224,"leg":0,"km":65.5},{"n":"Szurdokpüspöki 21-es úti elágazás","arr":"07:25","lat":47.8582,"lon":19.66522,"leg":0,"km":74.0},{"n":"Jobbágyi galgagutai elágazás","arr":"07:28","lat":47.83871,"lon":19.67161,"leg":0,"dep":"07:35","km":76.4,"tr":1,"km2":11.8},{"n":"Jobbágyi Apponyi út 85.","arr":"07:36","lat":47.83957,"lon":19.66746,"leg":1,"km":12.1},{"n":"Jobbágyi Apponyi út 16.","arr":"07:37","lat":47.84042,"lon":19.66012,"leg":1,"km":12.8},{"n":"Szarvasgede Kossuth út 46.","arr":"07:40","lat":47.83571,"lon":19.63619,"leg":1,"km":15.1},{"n":"Szarvasgede apci elágazás","arr":"07:41","lat":47.83036,"lon":19.62981,"leg":1,"km":15.9},{"n":"Szarvasgede Kossuth út 46.","arr":"07:42","lat":47.83571,"lon":19.63619,"leg":1,"km":16.7},{"n":"Csécse autóbusz-váróterem","arr":"07:48","lat":47.87425,"lon":19.61896,"leg":1,"km":21.9},{"n":"Szarvasgede Kossuth út 46.","arr":"07:54","lat":47.83571,"lon":19.63619,"leg":1,"km":27.1},{"n":"Szarvasgede apci elágazás","arr":"07:55","lat":47.83036,"lon":19.62981,"leg":1,"km":27.9},{"n":"Palotás Szabadság út 120.","arr":"08:00","lat":47.81473,"lon":19.60046,"leg":1,"km":31.2},{"n":"Palotás Szabadság út 103.","arr":"08:01","lat":47.81173,"lon":19.59982,"leg":1,"km":31.7},{"n":"Palotás Templom tér","arr":"08:02","lat":47.80959,"lon":19.59248,"leg":1,"dep":"08:03","km":32.3},{"n":"Kisbágyon autóbusz-váróterem","arr":"08:09","lat":47.83357,"lon":19.58515,"leg":1,"km":35.6},{"n":"Kisbágyon bujáki elágazás","arr":"08:10","lat":47.83571,"lon":19.58419,"leg":1,"km":35.9},{"n":"Buják Hényelpuszta","arr":"08:14","lat":47.86141,"lon":19.57589,"leg":1,"km":39.3},{"n":"Buják Újkúti bejárati út","arr":"08:16","lat":47.87169,"lon":19.566,"leg":1,"km":41.0},{"n":"Buják fűrészüzem","arr":"08:18","lat":47.88025,"lon":19.55898,"leg":1,"km":42.5},{"n":"Buják újtelep","arr":"08:19","lat":47.88496,"lon":19.55516,"leg":1,"km":43.1},{"n":"Buják Cserhátgyöngye","arr":"08:20","lat":47.8886,"lon":19.55165,"leg":1}]}];
+const BUILTIN=[{"id": "salgotarjan-bujak", "name": "Salgótarján → Buják", "desc": "menetrendek.hu · átszállás Jobbágyiban (3261/1)", "est": 1, "legs": [{"name": "1. szakasz", "info": "Salgótarján → Jobbágyi"}, {"name": "3261/1", "info": "VOLÁN · iskolai előadási napokon"}], "stops": [{"n": "Salgótarján autóbusz-állomás", "arr": "06:25", "lat": 48.08794, "lon": 19.78327, "leg": 0, "dep": "06:40", "km": 37.2}, {"n": "Salgótarján Eperjestelep", "arr": "06:42", "lat": 48.08302, "lon": 19.77497, "leg": 0, "km": 38.8, "bo": 1}, {"n": "Salgótarján baglyasaljai felüljáró", "arr": "06:44", "lat": 48.07381, "lon": 19.76732, "leg": 0, "km": 39.9, "bo": 1}, {"n": "Salgótarján (Zagyvapálfalva), felüljáró", "arr": "06:46", "lat": 48.06439, "lon": 19.7654, "leg": 0, "km": 41.2, "bo": 1}, {"n": "Salgótarján szécsényi útelágazás", "arr": "06:47", "lat": 48.05797, "lon": 19.76413, "leg": 0, "km": 41.9, "bo": 1}, {"n": "Vizslás Újlak", "arr": "06:52", "lat": 48.02906, "lon": 19.78167, "leg": 0, "km": 46.2, "bo": 1}, {"n": "Bátonyterenye (Kisterenye), Bányatelep", "arr": "06:55", "lat": 48.0145, "lon": 19.79826, "leg": 0, "km": 48.5, "bo": 1}, {"n": "Bátonyterenye (Kisterenye), ózdi útelágazás", "arr": "06:57", "lat": 48.00379, "lon": 19.80145, "leg": 0, "km": 49.8, "bo": 1}, {"n": "Bátonyterenye ipari park", "arr": "06:59", "lat": 47.99073, "lon": 19.79539, "leg": 0, "km": 51.6, "bo": 1}, {"n": "Bátonyterenye Sulyom-hegy", "arr": "07:01", "lat": 47.9766, "lon": 19.78774, "leg": 0, "km": 53.4, "bo": 1}, {"n": "Mátraverebély szentkúti elágazás", "arr": "07:04", "lat": 47.97275, "lon": 19.7603, "leg": 0, "km": 55.7}, {"n": "Tar Sámsonházai elágazás", "arr": "07:08", "lat": 47.96204, "lon": 19.7268, "leg": 0, "km": 58.9}, {"n": "Mátraszőlős faluszéle", "arr": "07:12", "lat": 47.94491, "lon": 19.68915, "leg": 0, "km": 62.8}, {"n": "Pásztó bejárati út", "arr": "07:16", "lat": 47.92607, "lon": 19.67224, "leg": 0, "km": 65.5}, {"n": "Szurdokpüspöki 21-es úti elágazás", "arr": "07:25", "lat": 47.8582, "lon": 19.66522, "leg": 0, "km": 74.0}, {"n": "Jobbágyi galgagutai elágazás", "arr": "07:28", "lat": 47.83871, "lon": 19.67161, "leg": 0, "dep": "07:35", "km": 76.4, "tr": 1, "km2": 11.8}, {"n": "Jobbágyi Apponyi út 85.", "arr": "07:36", "lat": 47.83957, "lon": 19.66746, "leg": 1, "km": 12.1}, {"n": "Jobbágyi Apponyi út 16.", "arr": "07:37", "lat": 47.84042, "lon": 19.66012, "leg": 1, "km": 12.8}, {"n": "Szarvasgede Kossuth út 46.", "arr": "07:40", "lat": 47.83571, "lon": 19.63619, "leg": 1, "km": 15.1}, {"n": "Szarvasgede apci elágazás", "arr": "07:41", "lat": 47.83036, "lon": 19.62981, "leg": 1, "km": 15.9}, {"n": "Szarvasgede Kossuth út 46.", "arr": "07:42", "lat": 47.83571, "lon": 19.63619, "leg": 1, "km": 16.7}, {"n": "Csécse autóbusz-váróterem", "arr": "07:48", "lat": 47.87425, "lon": 19.61896, "leg": 1, "km": 21.9}, {"n": "Szarvasgede Kossuth út 46.", "arr": "07:54", "lat": 47.83571, "lon": 19.63619, "leg": 1, "km": 27.1}, {"n": "Szarvasgede apci elágazás", "arr": "07:55", "lat": 47.83036, "lon": 19.62981, "leg": 1, "km": 27.9}, {"n": "Palotás Szabadság út 120.", "arr": "08:00", "lat": 47.81473, "lon": 19.60046, "leg": 1, "km": 31.2}, {"n": "Palotás Szabadság út 103.", "arr": "08:01", "lat": 47.81173, "lon": 19.59982, "leg": 1, "km": 31.7}, {"n": "Palotás Templom tér", "arr": "08:02", "lat": 47.80959, "lon": 19.59248, "leg": 1, "dep": "08:03", "km": 32.3}, {"n": "Kisbágyon autóbusz-váróterem", "arr": "08:09", "lat": 47.83357, "lon": 19.58515, "leg": 1, "km": 35.6}, {"n": "Kisbágyon bujáki elágazás", "arr": "08:10", "lat": 47.83571, "lon": 19.58419, "leg": 1, "km": 35.9}, {"n": "Buják Hényelpuszta", "arr": "08:14", "lat": 47.86141, "lon": 19.57589, "leg": 1, "km": 39.3}, {"n": "Buják Újkúti bejárati út", "arr": "08:16", "lat": 47.87169, "lon": 19.566, "leg": 1, "km": 41.0}, {"n": "Buják fűrészüzem", "arr": "08:18", "lat": 47.88025, "lon": 19.55898, "leg": 1, "km": 42.5}, {"n": "Buják újtelep", "arr": "08:19", "lat": 47.88496, "lon": 19.55516, "leg": 1, "km": 43.1}, {"n": "Buják Cserhátgyöngye", "arr": "08:20", "lat": 47.8886, "lon": 19.55165, "leg": 1}]}, {"id": "paszto-matrakeresztes", "name": "Pásztó → Mátrakeresztes", "desc": "Pásztó vasútállomás → Ágasvári menedékház", "legs": [{"name": "Pásztó → Mátrakeresztes", "info": "Hasznoson át"}], "stops": [{"n": "Pásztó vasútállomás", "arr": "04:52", "lat": 47.9157, "lon": 19.6963, "leg": 0, "km": 0.0, "dep": "04:52", "bo": 1}, {"n": "Pásztó rendelőintézet", "arr": "04:53", "lat": 47.9195, "lon": 19.7, "leg": 0, "km": 0.5}, {"n": "Pásztó Fő út 30.", "arr": "04:54", "lat": 47.923, "lon": 19.704, "leg": 0, "km": 1.1}, {"n": "Pásztó Fő út 73.", "arr": "04:56", "lat": 47.9262, "lon": 19.707, "leg": 0, "km": 1.5}, {"n": "Pásztó Fő út 131.", "arr": "04:57", "lat": 47.9305, "lon": 19.7115, "leg": 0, "km": 2.1}, {"n": "Pásztó gyógypedagógiai intézet", "arr": "04:58", "lat": 47.9345, "lon": 19.7165, "leg": 0, "km": 2.7}, {"n": "Pásztó tejüzem", "arr": "04:59", "lat": 47.937, "lon": 19.7215, "leg": 0, "km": 3.2}, {"n": "Pásztó (Hasznos), Alkotmány út 17-26", "arr": "05:00", "lat": 47.938, "lon": 19.729, "leg": 0, "km": 3.8}, {"n": "Pásztó (Hasznos), Vidróczki utca", "arr": "05:01", "lat": 47.9365, "lon": 19.7385, "leg": 0, "km": 4.6}, {"n": "Pásztó (Hasznos), temető", "arr": "05:03", "lat": 47.933, "lon": 19.747, "leg": 0, "km": 5.4}, {"n": "Pásztó (Hasznos), vízmű", "arr": "05:04", "lat": 47.924, "lon": 19.76, "leg": 0, "km": 6.7}, {"n": "Pásztó (Hasznos), Zsillói erdészház", "arr": "05:07", "lat": 47.908, "lon": 19.779, "leg": 0, "km": 8.8}, {"n": "Pásztó (Mátrakeresztes), fűrészmalom", "arr": "05:09", "lat": 47.892, "lon": 19.795, "leg": 0, "km": 11.1}, {"n": "Pásztó (Mátrakeresztes), Ágasvári menedékház", "arr": "05:11", "lat": 47.886, "lon": 19.801, "leg": 0, "km": 11.9}], "est": 1}];
 const store=Object.assign({routes:{},current:null,alarms:{},settings:{}},LS.get(KEY,{})||{});
 const settings=Object.assign({theme:'dark',rot:false,approach:300,nextLine:true,near:false,wake:true,radius:80,hideBanner:false},store.settings||{});
 if(!settings.nearV2){settings.near=false;settings.nearV2=1}
@@ -809,7 +811,7 @@ function renderPrev(){
   const st=cur.stops,N=st.length,dur=st[N-1].a-st[0].d,tot=cur.tripKm[N-1]||0;
   $('#pT').textContent=fmtMin(dur);$('#pK').textContent=fmtKm(tot);
   $('#pS').textContent='Indulás '+hhmm(st[0].d)+' · érkezés '+hhmm(st[N-1].a)+' · '+N+' megálló'+(cur.legs.length>1?' · '+cur.legs.length+' busz':'');
-  $('#ban1').innerHTML='<div class="t"><small>Útvonal</small><b>'+esc(RAW.name)+'<span class="rcaret">▾</span></b></div><button class="radd" id="rAdd" aria-label="Új útvonal">+</button>';
+  $('#ban1').innerHTML='<div class="t"><small>Útvonal</small><b>'+esc(RAW.name)+'<span class="rcaret">▾</span></b></div>';
   estBanner();
   $('#btnGps').style.display=G.on?'none':'flex';
   document.body.classList.toggle('demo',DEMO.on);
@@ -1105,7 +1107,7 @@ async function matchFromMap(){
     st.forEach((s,i)=>{
       const tk=nameTokens(s.pickName||s.n);let best=null,bs=-1;
       if(s.v===3&&!s.pickName){L2[i]={pts:[[s.lat,s.lon]],P:[s.lat,s.lon],name:'(kézzel kijelölve)'};return}
-      cands.forEach(c=>{const d=hav([s.lat,s.lon],[c.lat,c.lon]);if(d>(s.v===3?400:4500))return;const sim=s.pickName?(c.key===nameTokens(s.pickName).join(' ')?1:0):nameSim(tk,c.tk);if(sim<0.65)return;const sc=sim-d/15000+(c.src==='map'?0.02:0);if(sc>bs){bs=sc;best=c}});
+      cands.forEach(c=>{const d=hav([s.lat,s.lon],[c.lat,c.lon]);if(d>(s.v===3?400:9000))return;const sim=s.pickName?(c.key===nameTokens(s.pickName).join(' ')?1:0):nameSim(tk,c.tk);if(sim<0.65||(d>4500&&sim<0.88))return;const sc=sim-d/15000+(c.src==='map'?0.02:0);if(sc>bs){bs=sc;best=c}});
       if(!best)return;
       const grp=[];cands.forEach(c=>{if(c.key===best.key&&hav([best.lat,best.lon],[c.lat,c.lon])<350&&!grp.some(g=>hav([g.lat,g.lon],[c.lat,c.lon])<8))grp.push(c)});
       // a térkép saját ikonját részesítem előnyben, ha ugyanott van
@@ -1460,25 +1462,31 @@ function menuAct(a){
   }
 }
 function routeInfo(r){const st=r.stops||[],f=st[0]||{},l=st[st.length-1]||{};return (f.dep||f.arr||'')+(l.arr?' → '+l.arr:'')+' · '+st.length+' megálló'+(r.legs&&r.legs.length>1?' · '+r.legs.length+' busz':'')}
-function closeDrop(){document.body.classList.remove('rdo')}
+function closeDrop(){DELASK=null;document.body.classList.remove('rdo')}
 function openRoutes(){if(S.mode!=='prev')exitDrive();closeModal();renderDrop();document.body.classList.add('rdo')}
 function toggleDrop(){if(document.body.classList.contains('rdo')&&!$('#rdrop textarea'))closeDrop();else openRoutes()}
+let DELASK=null;
 function renderDrop(){
   const rs=allRoutes();
   $('#rdrop').innerHTML=rs.map(r=>'<div class="ri'+(r.id===RAW.id?' on':'')+'" data-go="'+esc(r.id)+'"><span class="ck">'+(r.id===RAW.id?'✔':'')+'</span><div class="rn"><b>'+esc(r.name)+'</b><small>'+esc(routeInfo(r))+'</small></div>'+
-    (BUILTIN.find(b=>b.id===r.id)?'':'<button class="del" data-del="'+esc(r.id)+'" aria-label="Törlés">🗑</button>')+'</div>').join('')+
-    '<div class="rfoot"><button data-a="add">+ Új útvonal</button><button data-a="exportall">💾 Mentés fájlba</button></div>';
+    (BUILTIN.find(b=>b.id===r.id)?'':(DELASK===r.id?'<button class="delno" data-delno="1">Mégse</button><button class="delyes" data-delyes="'+esc(r.id)+'">✔ Biztos, törlöm</button>':'<button class="del" data-del="'+esc(r.id)+'" aria-label="Törlés">🗑</button>'))+'</div>').join('')+
+    '<div class="rfoot"><button data-a="add" class="plus" aria-label="Új útvonal">+</button><button data-a="exportall">💾 Mentés fájlba</button></div>';
 }
 function openImport(){
-  if(S.mode!=='prev')exitDrive();closeModal();document.body.classList.add('rdo');
-  $('#rdrop').innerHTML='<div class="rhelp"><b>Új útvonal hozzáadása</b><br>Illeszd be a JSON-t (egy útvonal, vagy többet egy <code>[ … ]</code> listában – mindegyik külön sor lesz itt). Koordináta nem kell: a megállók helyét a térkép buszikonjaiból veszem.</div>'+
+  closeDrop();
+  modal('Új útvonal hozzáadása',
+   '<div class="help">Illeszd be a JSON-t – egy útvonalat, vagy többet egy <code>[ … ]</code> listában. Mindegyik külön sor lesz a zöld útvonallistában. Koordináta nem kell: a megállók helyét a térkép buszikonjaiból veszem.</div>'+
    '<textarea id="impTxt" placeholder=\'{"name":"Pásztó → Buják","stops":[{"n":"Pásztó bejárati út","dep":"07:16"}, …]}\'></textarea>'+
-   '<div class="rfoot"><button data-a="sample">📄 Minta</button><label>📁 Fájl<input type="file" id="impFile" accept=".json,.txt,application/json,text/plain" style="display:none"></label><button data-a="back">Mégse</button><button class="go" data-a="doimport">Hozzáadás</button></div>';
-  $('#impFile').onchange=e=>{const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{$('#impTxt').value=r.result};r.readAsText(f)};
-  setTimeout(()=>{try{$('#impTxt').focus()}catch(e){}},100);
+   '<div><button class="btn sec" id="impSample">📄 Minta</button> <label class="btn sec" style="display:inline-block">📁 Fájl<input type="file" id="impFile" accept=".json,.txt,application/json,text/plain" style="display:none"></label> <button class="btn" id="impGo">Hozzáadás</button></div>',
+   body=>{
+     $('#impFile',body).onchange=e=>{const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{$('#impTxt',body).value=r.result};r.readAsText(f)};
+     $('#impSample',body).onclick=()=>{$('#impTxt',body).value=JSON.stringify({name:'Pásztó → Buják',desc:'iskolai napokon',legs:[{name:'3261',info:'VOLÁN'}],stops:[{n:'Pásztó bejárati út',dep:'07:16'},{n:'Buják Újkúti bejárati út',arr:'07:40'},{n:'Buják Cserhátgyöngye',arr:'07:48'}]},null,1)};
+     $('#impGo',body).onclick=()=>doImport();
+   });
 }
 async function doImport(){
   const t=$('#impTxt').value.trim();if(!t)return;
+  closeModal();
   try{
     let list;if(t[0]==='{'||t[0]==='['){const j=JSON.parse(t);list=Array.isArray(j)?j:(Array.isArray(j.routes)?j.routes:[j])}else list=[parseText(t)];
     const names=[];let last=null;
@@ -1495,7 +1503,9 @@ async function doImport(){
   }catch(e){toast('Hiba: '+e.message,6000)}
 }
 $('#rdrop').addEventListener('click',e=>{
-  const d=e.target.closest('[data-del]');if(d){e.stopPropagation();if(confirm('Biztosan törlöd az útvonalat?')){delete store.routes[d.dataset.del];persist();if(RAW.id===d.dataset.del)loadRoute(BUILTIN[0].id);renderDrop()}return}
+  const d=e.target.closest('[data-del]');if(d){e.stopPropagation();DELASK=d.dataset.del;renderDrop();return}
+  if(e.target.closest('[data-delno]')){e.stopPropagation();DELASK=null;renderDrop();return}
+  const y=e.target.closest('[data-delyes]');if(y){e.stopPropagation();const id=y.dataset.delyes;DELASK=null;delete store.routes[id];persist();if(RAW.id===id)loadRoute(BUILTIN[0].id);renderDrop();document.body.classList.add('rdo');toast('Útvonal törölve',2500);return}
   const g=e.target.closest('[data-go]');if(g){closeDrop();if(g.dataset.go!==RAW.id)loadRoute(g.dataset.go);return}
   const a=e.target.closest('[data-a]');if(!a)return;const k=a.dataset.a;
   if(k==='add')openImport();
@@ -1522,7 +1532,7 @@ function openEdit(){
 
 /* ============ wiring ============ */
 $('#btnMenu').onclick=openMenu;
-$('#ban1').addEventListener('click',e=>{if(S.mode!=='prev')return;if(e.target.closest('#rAdd')){openImport();return}toggleDrop()});
+$('#ban1').addEventListener('click',e=>{if(S.mode!=='prev')return;toggleDrop()});
 $('#estX').onclick=()=>{settings.hideBanner=true;persist();$('#est').classList.remove('on')};
 $('#estGo').onclick=()=>{if(MATCHED)askMissing();else matchFromMap()};
 document.documentElement.dataset.theme=settings.theme==='dark'?'dark':'light';syncFollowUI();
