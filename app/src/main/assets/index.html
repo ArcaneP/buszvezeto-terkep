@@ -461,8 +461,8 @@ function openStopPopup(i){
   d.innerHTML='<b>'+esc(s.n)+'</b><br>'+hhmm(s.a)+(s.d>s.a?' → '+hhmm(s.d):'')+(s.km!=null?' · '+s.km+' km':'')+
     (man?'<br><small style="color:#c77dff">✋ Kézzel megadott hely'+(RAW.stops[i].pickName?' ('+esc(RAW.stops[i].pickName)+')':'')+'<br>'+s.lat.toFixed(6)+', '+s.lon.toFixed(6)+'</small>':(s.mapName?'<br><small>Térképen: '+esc(s.mapName)+(s.both?' ✓✓':'')+'</small>':''))+
     '<div class="pbtn"><button data-b="next">📍 Ez a következő megálló</button></div>'+
-    '<div class="pbtn"><button data-b="edit" style="background:#7b2cbf">✏️ Hely módosítása (koordináta / link)</button></div>'+
-    (man?'<div class="pbtn"><button data-b="reset" style="background:#444">↺ Vissza a térkép szerinti helyre</button></div>':'');
+    (S.mode==='drive'?'':'<div class="pbtn"><button data-b="edit" style="background:#7b2cbf">✏️ Hely módosítása (koordináta / link)</button></div>')+
+    (man&&S.mode!=='drive'?'<div class="pbtn"><button data-b="reset" style="background:#444">↺ Vissza a térkép szerinti helyre</button></div>':'');
   d.addEventListener('click',e=>{const b=e.target.closest('[data-b]');if(!b)return;popup&&popup.remove();
     if(b.dataset.b==='next')forceCur(i-1);
     else if(b.dataset.b==='edit')startPick(i);
@@ -643,6 +643,7 @@ $('#pList').onclick=()=>openSheet();
 $('#pDemo').onclick=()=>startDemo();
 function setMode(m){if(m!=='prev')document.body.classList.remove('rdo');S.mode=m;document.body.classList.toggle('prev',m==='prev');document.body.classList.toggle('drive',m==='drive');try{syncNearBtn()}catch(e){}}
 function enterDrive(){
+  try{if(S.pick!=null)endPick()}catch(e){}closeModal();closeDrop();if(S.edit){S.edit=false;drawRoute()}
   NR.P=null;NR.key='';setTimeout(()=>{const p=curPos();if(p)updateNear(p.P)},50);
   startCompass();setMode('drive');S.follow=true;wantFlat=false;closeSheet();syncFollowUI();
   const p=curPos();
@@ -807,6 +808,7 @@ function render(){
   renderTop(m);renderBottom(m);renderList(m);renderMap(m);
 }
 function estBanner(){
+  if(S.mode==='drive'){$('#est').classList.remove('on');return}
   const nm=RAW.stops.filter((s,i)=>!LIVE[i]).length,e=$('#est');
   if(!MATCHED){e.firstElementChild.textContent=busy?'Megállók betöltése a térképről…':'A megállók még nincsenek betöltve a térképről.';$('#estGo').textContent='Betöltés';$('#estGo').style.display=busy?'none':''}
   else{e.firstElementChild.textContent=nm+' megálló nincs meg a térképen.';$('#estGo').textContent='Kijelölés';$('#estGo').style.display=''}
@@ -902,6 +904,7 @@ function renderMap(m){
 
 /* ============ demo ============ */
 function startDemo(){
+  try{if(S.pick!=null)endPick()}catch(e){}closeModal();closeDrop();if(S.edit){S.edit=false;drawRoute()}
   DEMO.on=true;DEMO.paused=false;DEMO.ts=performance.now();DEMO.lastC=-1;DEMO.seek=true;DEMO.hold=0;
   const st=cur.stops;DEMO.t=st[0].d-2;
   const sl=$('#dbSlider');sl.min=st[0].d-5;sl.max=st[st.length-1].a+2;sl.value=DEMO.t;
@@ -1141,6 +1144,7 @@ async function refine(withStops){
   if(busy)return;busy=true;try{toast('Útvonal tervezése…',30000);await regeom();toast('Útvonal megrajzolva',3000)}finally{busy=false}
 }
 function askMissing(){
+  if(S.mode==='drive')return;
   if(S.pick!=null)return;
   const ms=RAW.stops.map((s,i)=>i).filter(i=>!LIVE[i]);
   if(!ms.length||!MATCHED){closeModal();return}
@@ -1150,6 +1154,7 @@ function askMissing(){
    body=>body.addEventListener('click',e=>{const b=e.target.closest('[data-pick]');if(b)startPick(+b.dataset.pick)}));
 }
 function startPick(i){
+  if(S.mode==='drive'){toast('Út közben nem szerkeszthető',2500);return}
   closeModal();closeSheet();S.pick=i;S.follow=false;syncFollowUI();
   const b=new maplibregl.LngLatBounds();let n=0;
   [i-1,i+1,i-2,i+2].forEach(k=>{if(LIVE[k]){b.extend([LIVE[k].P[1],LIVE[k].P[0]]);n++}});
@@ -1421,14 +1426,14 @@ function closeModal(){const m=$('#modal');m.classList.remove('on');m.innerHTML='
 function openMenu(){
   modal('Menü',
    '<div class="menu">'+
+   (S.mode==='drive'?'<div class="help">🔒 Út közben a szerkesztés le van tiltva. Lépj ki az útból (Kilépés), ha módosítani szeretnél.</div>':
    '<button data-a="routes">🚌 Útvonalak váltása</button>'+
-   '<button data-a="import">➕ Új útvonal / importálás</button>'+
+   '<button data-a="import">➕ Új útvonal hozzáadása</button>'+
    '<button data-a="refine">🎯 Megállók újraigazítása a térkép buszikonjaihoz</button>'+
    '<button data-a="geom">🛣️ Útvonalvonal újrarajzolása (internet)</button>'+
    '<button data-a="drag">'+(S.edit?'✅ Áthelyezés kész':'👆 Megállók áthelyezése húzással')+'</button>'+
    '<button data-a="edit">✏️ Útvonal szerkesztése (JSON)</button>'+
-   '<button data-a="demo">▶️ Demó / időutazás</button>'+
-   '<button data-a="export">💾 Útvonal mentése fájlba</button>'+
+   '<button data-a="demo">▶️ Demó / időutazás</button>')+
    '<label><input type="checkbox" id="sTheme"'+(settings.theme==='dark'?' checked':'')+'> Sötét téma</label>'+
    '<label><input type="checkbox" id="sTilt"'+(settings.rot?' checked':'')+'> Forgó térkép (3D, a haladási irányba fordul)</label>'+
    '<label><input type="checkbox" id="sNext"'+(settings.nextLine?' checked':'')+'> Sárga vonal a következő megállóig (vezetés/demó)</label>'+
@@ -1447,7 +1452,9 @@ function openMenu(){
      $('#sRad',body).oninput=e=>{settings.radius=+e.target.value;$('#rv',body).textContent=e.target.value;persist()};
    });
 }
+const EDIT_ACTS=['routes','import','edit','refine','geom','drag','reset'];
 function menuAct(a){
+  if(S.mode==='drive'&&EDIT_ACTS.indexOf(a)>=0){toast('Út közben nem szerkeszthető',2500);return}
   if(a==='routes')return openRoutes();
   if(a==='import')return openImport();
   if(a==='edit')return openEdit();
@@ -1468,7 +1475,8 @@ function menuAct(a){
 }
 function routeInfo(r){const st=r.stops||[],f=st[0]||{},l=st[st.length-1]||{};return (f.dep||f.arr||'')+(l.arr?' → '+l.arr:'')+' · '+st.length+' megálló'+(r.legs&&r.legs.length>1?' · '+r.legs.length+' busz':'')}
 function closeDrop(){DELASK=null;document.body.classList.remove('rdo')}
-function openRoutes(){if(S.mode!=='prev')exitDrive();closeModal();renderDrop();document.body.classList.add('rdo')}
+function openRoutes(){
+  if(S.mode==='drive'){toast('Út közben nem szerkeszthető',2500);return}if(S.mode!=='prev')exitDrive();closeModal();renderDrop();document.body.classList.add('rdo')}
 function toggleDrop(){if(document.body.classList.contains('rdo')&&!$('#rdrop textarea'))closeDrop();else openRoutes()}
 let DELASK=null;
 function renderDrop(){
@@ -1478,6 +1486,7 @@ function renderDrop(){
     '<div class="rfoot"><button data-a="add" class="plus" aria-label="Új útvonal">+</button></div>';
 }
 function openImport(){
+  if(S.mode==='drive'){toast('Út közben nem szerkeszthető',2500);return}
   closeDrop();
   modal('Új útvonal hozzáadása',
    '<div class="help">Illeszd be a JSON-t – egy útvonalat, vagy többet egy <code>[ … ]</code> listában. Mindegyik külön sor lesz a zöld útvonallistában. Koordináta nem kell: a megállók helyét a térkép buszikonjaiból veszem.</div>'+
@@ -1521,6 +1530,7 @@ $('#rdrop').addEventListener('click',e=>{
 });
 map.on('click',()=>{if(document.body.classList.contains('rdo')&&!$('#rdrop textarea'))closeDrop()});
 function openEdit(){
+  if(S.mode==='drive'){toast('Út közben nem szerkeszthető',2500);return}
   const o=JSON.parse(JSON.stringify(RAW));delete o.geom;
   modal('Útvonal szerkesztése (JSON)','<div class="help">Név, idők, megállónevek, koordináták módosíthatók. Mentés után a vonal újrarajzolható a menüből.</div><textarea id="edTxt" spellcheck="false"></textarea><div><button class="btn" id="edSave">Mentés</button></div>',
    body=>{
