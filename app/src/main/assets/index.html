@@ -1225,6 +1225,12 @@ async function coordsFromText(s){
       await sleep(80);
       let j=null;try{j=JSON.parse(Native.locate(url)||'{}')}catch(e){j={error:String(e)}}
       if(j&&typeof j.lat==='number'){guideStep('');return{lat:j.lat,lon:j.lon,name:j.name||''}}
+      // név alapján még megpróbálom: a térkép buszikonjai között (a linkben lévő megállónévvel)
+      if(j&&j.name){
+        const tk=nameTokens(j.name),hint=RAW.stops[S.pick]?[RAW.stops[S.pick].lat,RAW.stops[S.pick].lon]:null;let best=null,bs=0;
+        ALLC.forEach(c=>{const s=nameSim(tk,c.tk)-(hint?hav(hint,[c.lat,c.lon])/20000:0);if(nameSim(tk,c.tk)>=0.8&&(!hint||hav(hint,[c.lat,c.lon])<6000)&&s>bs){bs=s;best=c}});
+        if(best){guideStep('');return{lat:best.lat,lon:best.lon,name:best.name}}
+      }
       toast('A linkből nem sikerült kiolvasni a helyet',5000);
       guideStep('<b>Nem sikerült a linkből kiolvasni a helyet.</b><br><small>'+esc((j&&j.error)||'ismeretlen hiba')+'<br>'+esc(((j&&j.url)||'').slice(0,160))+'</small><br>Ezt a képernyőt küldd el nekem. Addig: a Google Térképen nyomd hosszan a megállót, és a fent megjelenő koordinátát (pl. 47.85, 19.79) másold be ide.');
       return null;

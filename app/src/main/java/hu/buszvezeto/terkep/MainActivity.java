@@ -144,15 +144,19 @@ public class MainActivity extends Activity {
         public String locate(String url) {
             JSONObject out = new JSONObject();
             String cur = url.trim();
+            boolean desktop = false;
+            String diag = "";
             try {
-                for (int i = 0; i < 12; i++) {
+                for (int i = 0; i < 14; i++) {
                     double[] c = coords(cur);
                     if (c != null) return ok(out, c, nameFrom(cur, null), cur);
                     HttpURLConnection h = (HttpURLConnection) new URL(cur).openConnection();
                     h.setInstanceFollowRedirects(false);
                     h.setConnectTimeout(10000);
                     h.setReadTimeout(15000);
-                    h.setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android 14; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Mobile Safari/537.36");
+                    h.setRequestProperty("User-Agent", desktop
+                            ? "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36"
+                            : "Mozilla/5.0 (Linux; Android 14; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Mobile Safari/537.36");
                     h.setRequestProperty("Accept-Language", "hu-HU,hu;q=0.9,en;q=0.8");
                     h.setRequestProperty("Cookie", "CONSENT=YES+cb.20240101-00-p0.hu+FX+000; SOCS=CAESEwgDEgk0ODE3Nzk3MjQaAmh1IAEaBgiA_LyaBg");
                     int code = h.getResponseCode();
@@ -176,7 +180,11 @@ public class MainActivity extends Activity {
                         Matcher m = Pattern.compile("name=\"continue\" value=\"([^\"]+)\"").matcher(body);
                         if (m.find()) { cur = m.group(1).replace("&amp;", "&"); continue; }
                     }
-                    out.put("error", "nincs koordináta az oldalon (HTTP " + code + ")");
+                    diag += (desktop ? " asztali:" : " mobil:") + code + "/" + body.length() + (body.contains("APP_INITIALIZATION_STATE") ? "/AIS" : "") + (body.contains("staticmap") ? "/SM" : "");
+                    // a telefonos oldalban nincs koordináta – újra asztali böngészőként
+                    if (!desktop) { desktop = true; continue; }
+                    out.put("name", nameFrom(cur, body));
+                    out.put("error", "nincs koordináta az oldalon (" + diag.trim() + ")");
                     out.put("url", cur);
                     return out.toString();
                 }
@@ -222,6 +230,7 @@ public class MainActivity extends Activity {
     private static final Pattern P3D = Pattern.compile("!3d(-?\\d+\\.\\d+)!4d(-?\\d+\\.\\d+)");
     private static final Pattern PAT = Pattern.compile("@(-?\\d+\\.\\d+),(-?\\d+\\.\\d+)");
     private static final Pattern PQ = Pattern.compile("(?:center|markers|ll|q|query|destination)=(-?\\d+\\.\\d+)(?:%2C|,|%252C)\\s*(-?\\d+\\.\\d+)");
+    private static final Pattern PAIS = Pattern.compile("APP_INITIALIZATION_STATE=\\[\\[\\[[-0-9.eE]+,(-?\\d+\\.\\d+),(-?\\d+\\.\\d+)\\]");
     private static final Pattern PARR = Pattern.compile("\\[null,null,(-?\\d+\\.\\d+),(-?\\d+\\.\\d+)\\]");
     private static double[] coords(String u) {
         String d = u;
@@ -230,8 +239,9 @@ public class MainActivity extends Activity {
         return c;
     }
     private static double[] coordsInBody(String b) {
-        String s = b.replace("\\u0026", "&").replace("&amp;", "&");
-        double[] c = firstHu(P3D, s); if (c == null) c = firstHu(PQ, s); if (c == null) c = firstHu(PARR, s); if (c == null) c = firstHu(PAT, s);
+        String s = b.replace("\\u0026", "&").replace("\\u003d", "=").replace("&amp;", "&");
+        double[] c = firstHu(P3D, s);
+        if (c == null) { Matcher m = PAIS.matcher(s); if (m.find()) { try { double lo = Double.parseDouble(m.group(1)), la = Double.parseDouble(m.group(2)); if (inHu(la, lo)) c = new double[]{la, lo}; } catch (Exception e) { } } } if (c == null) c = firstHu(PQ, s); if (c == null) c = firstHu(PARR, s); if (c == null) c = firstHu(PAT, s);
         return c;
     }
     private static String nameFrom(String u, String body) {
