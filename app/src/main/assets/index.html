@@ -122,6 +122,7 @@ body.prev #rbtns{bottom:calc(230px + env(safe-area-inset-bottom))}
   </div>
   <div id="rbtns">
     <button class="rb" id="btnGps" title="GPS" style="display:none">📍</button>
+    <button class="rb" id="btnNear" title="Teszt: út a legközelebbi megállóhoz" style="width:42px;height:42px;font-size:18px;align-self:center"><svg viewBox="0 0 24 24" width="22" height="22"><path d="M5 19 C 9 15, 8 9, 13 8 S 18 5, 19 4" fill="none" stroke="#ffb300" stroke-width="2.6" stroke-dasharray="3 2.5" stroke-linecap="round"/><circle cx="5" cy="19" r="2.6" fill="#ffb300"/><rect x="15.5" y="1.5" width="7" height="6" rx="1.5" fill="#ffb300"/></svg></button>
     <button class="rb drv" id="btnTilt" title="Haladási irány / észak felül"><svg id="cmp" viewBox="0 0 24 24" width="30" height="30"><path d="M12 2 L17.5 14 L12 11.5 L6.5 14 Z" fill="#e53935"/><path d="M12 22 L6.5 14 L12 11.5 L17.5 14 Z" fill="#9aa7b4"/></svg></button>
     <button class="rb" id="btnFit" title="Hol vagyok">👤</button>
   </div>
@@ -252,7 +253,8 @@ function toast(msg,ms){const t=$('#toast');t.textContent=msg;t.classList.add('on
 const KEY='buszkovet.v1';
 const BUILTIN=[{"id":"salgotarjan-bujak","name":"Salgótarján → Buják","desc":"menetrendek.hu · átszállás Jobbágyiban (3261/1)","est":1,"legs":[{"name":"1. szakasz","info":"Salgótarján → Jobbágyi"},{"name":"3261/1","info":"VOLÁN · iskolai előadási napokon"}],"stops":[{"n":"Salgótarján autóbusz-állomás","arr":"06:25","lat":48.08794,"lon":19.78327,"leg":0,"dep":"06:40","km":37.2},{"n":"Salgótarján Eperjestelep","arr":"06:42","lat":48.08302,"lon":19.77497,"leg":0,"km":38.8,"bo":1},{"n":"Salgótarján baglyasaljai felüljáró","arr":"06:44","lat":48.07381,"lon":19.76732,"leg":0,"km":39.9,"bo":1},{"n":"Salgótarján (Zagyvapálfalva), felüljáró","arr":"06:46","lat":48.06439,"lon":19.7654,"leg":0,"km":41.2,"bo":1},{"n":"Salgótarján szécsényi útelágazás","arr":"06:47","lat":48.05797,"lon":19.76413,"leg":0,"km":41.9,"bo":1},{"n":"Vizslás Újlak","arr":"06:52","lat":48.02906,"lon":19.78167,"leg":0,"km":46.2,"bo":1},{"n":"Bátonyterenye (Kisterenye), Bányatelep","arr":"06:55","lat":48.0145,"lon":19.79826,"leg":0,"km":48.5,"bo":1},{"n":"Bátonyterenye (Kisterenye), ózdi útelágazás","arr":"06:57","lat":48.00379,"lon":19.80145,"leg":0,"km":49.8,"bo":1},{"n":"Bátonyterenye ipari park","arr":"06:59","lat":47.99073,"lon":19.79539,"leg":0,"km":51.6,"bo":1},{"n":"Bátonyterenye Sulyom-hegy","arr":"07:01","lat":47.9766,"lon":19.78774,"leg":0,"km":53.4,"bo":1},{"n":"Mátraverebély szentkúti elágazás","arr":"07:04","lat":47.97275,"lon":19.7603,"leg":0,"km":55.7},{"n":"Tar Sámsonházai elágazás","arr":"07:08","lat":47.96204,"lon":19.7268,"leg":0,"km":58.9},{"n":"Mátraszőlős faluszéle","arr":"07:12","lat":47.94491,"lon":19.68915,"leg":0,"km":62.8},{"n":"Pásztó bejárati út","arr":"07:16","lat":47.92607,"lon":19.67224,"leg":0,"km":65.5},{"n":"Szurdokpüspöki 21-es úti elágazás","arr":"07:25","lat":47.8582,"lon":19.66522,"leg":0,"km":74.0},{"n":"Jobbágyi galgagutai elágazás","arr":"07:28","lat":47.83871,"lon":19.67161,"leg":0,"dep":"07:35","km":76.4,"tr":1,"km2":11.8},{"n":"Jobbágyi Apponyi út 85.","arr":"07:36","lat":47.83957,"lon":19.66746,"leg":1,"km":12.1},{"n":"Jobbágyi Apponyi út 16.","arr":"07:37","lat":47.84042,"lon":19.66012,"leg":1,"km":12.8},{"n":"Szarvasgede Kossuth út 46.","arr":"07:40","lat":47.83571,"lon":19.63619,"leg":1,"km":15.1},{"n":"Szarvasgede apci elágazás","arr":"07:41","lat":47.83036,"lon":19.62981,"leg":1,"km":15.9},{"n":"Szarvasgede Kossuth út 46.","arr":"07:42","lat":47.83571,"lon":19.63619,"leg":1,"km":16.7},{"n":"Csécse autóbusz-váróterem","arr":"07:48","lat":47.87425,"lon":19.61896,"leg":1,"km":21.9},{"n":"Szarvasgede Kossuth út 46.","arr":"07:54","lat":47.83571,"lon":19.63619,"leg":1,"km":27.1},{"n":"Szarvasgede apci elágazás","arr":"07:55","lat":47.83036,"lon":19.62981,"leg":1,"km":27.9},{"n":"Palotás Szabadság út 120.","arr":"08:00","lat":47.81473,"lon":19.60046,"leg":1,"km":31.2},{"n":"Palotás Szabadság út 103.","arr":"08:01","lat":47.81173,"lon":19.59982,"leg":1,"km":31.7},{"n":"Palotás Templom tér","arr":"08:02","lat":47.80959,"lon":19.59248,"leg":1,"dep":"08:03","km":32.3},{"n":"Kisbágyon autóbusz-váróterem","arr":"08:09","lat":47.83357,"lon":19.58515,"leg":1,"km":35.6},{"n":"Kisbágyon bujáki elágazás","arr":"08:10","lat":47.83571,"lon":19.58419,"leg":1,"km":35.9},{"n":"Buják Hényelpuszta","arr":"08:14","lat":47.86141,"lon":19.57589,"leg":1,"km":39.3},{"n":"Buják Újkúti bejárati út","arr":"08:16","lat":47.87169,"lon":19.566,"leg":1,"km":41.0},{"n":"Buják fűrészüzem","arr":"08:18","lat":47.88025,"lon":19.55898,"leg":1,"km":42.5},{"n":"Buják újtelep","arr":"08:19","lat":47.88496,"lon":19.55516,"leg":1,"km":43.1},{"n":"Buják Cserhátgyöngye","arr":"08:20","lat":47.8886,"lon":19.55165,"leg":1}]}];
 const store=Object.assign({routes:{},current:null,alarms:{},settings:{}},LS.get(KEY,{})||{});
-const settings=Object.assign({theme:'dark',rot:false,near:true,wake:true,radius:80,hideBanner:false},store.settings||{});
+const settings=Object.assign({theme:'dark',rot:false,near:false,wake:true,radius:80,hideBanner:false},store.settings||{});
+if(!settings.nearV2){settings.near=false;settings.nearV2=1}
 function persist(){store.settings=settings;LS.set(KEY,store)}
 let RAW=null,cur=null,lastModel=null,lastNext=-2,busy=false;
 const S={manual:null,edit:false,follow:false,mode:'prev',pick:null};
@@ -393,7 +395,8 @@ map.on('movestart',e=>{if(e.originalEvent&&S.follow){S.follow=false;syncFollowUI
 map.on('dragstart',()=>{if(S.mode==='drive')wantFlat=true});
 map.on('moveend',e=>{if(wantFlat){wantFlat=false;if(map.getPitch()>1)map.easeTo({pitch:0,duration:450})}});
 map.on('rotate',()=>{const c=$('#cmp');if(c)c.style.transform='rotate('+(-map.getBearing())+'deg)'});
-function syncFollowUI(){$('#btnRecenter').classList.toggle('on',!S.follow);$('#btnTilt').classList.toggle('on',!!settings.rot)}
+function syncNearBtn(){const b=$('#btnNear');b.classList.toggle('on',!!settings.near);b.style.background=settings.near?'#4a3a00':''}
+function syncFollowUI(){syncNearBtn();$('#btnRecenter').classList.toggle('on',!S.follow);$('#btnTilt').classList.toggle('on',!!settings.rot)}
 
 function openStopPopup(i){
   const s=cur.stops[i];const d=document.createElement('div');
@@ -501,6 +504,7 @@ $('#btnFit').onclick=()=>{
 };
 $('#btnTilt').onclick=()=>{settings.rot=!settings.rot;persist();syncFollowUI();const p=curPos();if(S.follow&&p)followCam(p.P,p.head,p.speed);else map.easeTo({pitch:settings.rot&&!S.follow?map.getPitch():0,bearing:settings.rot?map.getBearing():0,duration:500})};
 $('#btnGps').onclick=()=>startGPS();
+$('#btnNear').onclick=()=>{settings.near=!settings.near;persist();syncNearBtn();NR.P=null;const p=curPos();updateNear(settings.near&&p?p.P:null);toast(settings.near?'Teszt: út a legközelebbi megállóhoz – BE':'Teszt vonal – KI',2000)};
 
 /* ============ list ============ */
 function buildList(){
@@ -1100,7 +1104,6 @@ function openMenu(){
    '<button data-a="export">💾 Útvonal mentése fájlba</button>'+
    '<label><input type="checkbox" id="sTheme"'+(settings.theme==='dark'?' checked':'')+'> Sötét téma</label>'+
    '<label><input type="checkbox" id="sTilt"'+(settings.rot?' checked':'')+'> Forgó térkép (3D, a haladási irányba fordul)</label>'+
-   '<label><input type="checkbox" id="sNear"'+(settings.near?' checked':'')+'> Vonal a legközelebbi megállóhoz</label>'+
    '<label><input type="checkbox" id="sWake"'+(settings.wake?' checked':'')+'> Képernyő ébren tartása</label>'+
    '<label style="flex-wrap:wrap">Megálló-érzékelés sugara: <b id="rv">'+settings.radius+'</b> m <input type="range" id="sRad" min="40" max="200" step="10" value="'+settings.radius+'" style="flex:1;width:100%"></label>'+
    '<button data-a="reset">♻️ Ennek az útvonalnak az eredeti állapota</button>'+
@@ -1109,7 +1112,6 @@ function openMenu(){
      body.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(b)menuAct(b.dataset.a)});
      $('#sTheme',body).onchange=e=>{settings.theme=e.target.checked?'dark':'light';persist();applyTheme()};
      $('#sTilt',body).onchange=e=>{settings.rot=e.target.checked;persist();syncFollowUI();const p=curPos();if(p&&S.follow)followCam(p.P,p.head,p.speed)};
-     $('#sNear',body).onchange=e=>{settings.near=e.target.checked;persist();const p=curPos();updateNear(p?p.P:null)};
      $('#sWake',body).onchange=e=>{settings.wake=e.target.checked;persist();setWake(e.target.checked)};
      $('#sRad',body).oninput=e=>{settings.radius=+e.target.value;$('#rv',body).textContent=e.target.value;persist()};
    });
