@@ -203,6 +203,8 @@ return maplibregl$1;
 }));
 
 </script>
+<script>(()=>{function x(i,t){this.x=i,this.y=t}x.prototype={clone(){return new x(this.x,this.y)},add(i){return this.clone()._add(i)},sub(i){return this.clone()._sub(i)},multByPoint(i){return this.clone()._multByPoint(i)},divByPoint(i){return this.clone()._divByPoint(i)},mult(i){return this.clone()._mult(i)},div(i){return this.clone()._div(i)},rotate(i){return this.clone()._rotate(i)},rotateAround(i,t){return this.clone()._rotateAround(i,t)},matMult(i){return this.clone()._matMult(i)},unit(){return this.clone()._unit()},perp(){return this.clone()._perp()},round(){return this.clone()._round()},mag(){return Math.sqrt(this.x*this.x+this.y*this.y)},equals(i){return this.x===i.x&&this.y===i.y},dist(i){return Math.sqrt(this.distSqr(i))},distSqr(i){let t=i.x-this.x,e=i.y-this.y;return t*t+e*e},angle(){return Math.atan2(this.y,this.x)},angleTo(i){return Math.atan2(this.y-i.y,this.x-i.x)},angleWith(i){return this.angleWithSep(i.x,i.y)},angleWithSep(i,t){return Math.atan2(this.x*t-this.y*i,this.x*i+this.y*t)},_matMult(i){let t=i[0]*this.x+i[1]*this.y,e=i[2]*this.x+i[3]*this.y;return this.x=t,this.y=e,this},_add(i){return this.x+=i.x,this.y+=i.y,this},_sub(i){return this.x-=i.x,this.y-=i.y,this},_mult(i){return this.x*=i,this.y*=i,this},_div(i){return this.x/=i,this.y/=i,this},_multByPoint(i){return this.x*=i.x,this.y*=i.y,this},_divByPoint(i){return this.x/=i.x,this.y/=i.y,this},_unit(){return this._div(this.mag()),this},_perp(){let i=this.y;return this.y=this.x,this.x=-i,this},_rotate(i){let t=Math.cos(i),e=Math.sin(i),s=t*this.x-e*this.y,r=e*this.x+t*this.y;return this.x=s,this.y=r,this},_rotateAround(i,t){let e=Math.cos(i),s=Math.sin(i),r=t.x+e*(this.x-t.x)-s*(this.y-t.y),n=t.y+s*(this.x-t.x)+e*(this.y-t.y);return this.x=r,this.y=n,this},_round(){return this.x=Math.round(this.x),this.y=Math.round(this.y),this},constructor:x};x.convert=function(i){if(i instanceof x)return i;if(Array.isArray(i))return new x(+i[0],+i[1]);if(i.x!==void 0&&i.y!==void 0)return new x(+i.x,+i.y);throw new Error("Expected [x, y] or {x, y} point format")};var p=class{constructor(t,e,s,r,n){for(this.properties=Object.create(null),this.extent=s,this.type=0,this.id=void 0,this._pbf=t,this._geometry=-1,this._keys=r,this._values=n;t.pos<e;){let o=t.readVarint();if(o===8)this.id=t.readVarint();else if(o===18){let h=t.readVarint()+t.pos;for(;t.pos<h;){let a=r[t.readVarint()],d=n[t.readVarint()];this.properties[a]=d}}else o===24?this.type=t.readVarint():(o===34&&(this._geometry=t.pos),t.skip(o))}}loadGeometry(){if(this._geometry<0)throw new Error("feature has no geometry");let t=this._pbf;t.pos=this._geometry;let e=t.readVarint()+t.pos,s=[],r,n=1,o=0,h=0,a=0;for(;t.pos<e;){if(o<=0){let d=t.readVarint();if(n=d&7,o=d>>3,o===0)continue}if(o--,n===1)h+=t.readSVarint(),a+=t.readSVarint(),r&&s.push(r),r=[new x(h,a)];else if(n===2)h+=t.readSVarint(),a+=t.readSVarint(),r&&r.push(new x(h,a));else if(n===7)r&&r.push(r[0].clone());else throw new Error(`unknown command ${n}`)}return r&&s.push(r),s}bbox(){if(this._geometry<0)throw new Error("feature has no geometry");let t=this._pbf;t.pos=this._geometry;let e=t.readVarint()+t.pos,s=1,r=0,n=0,o=0,h=1/0,a=-1/0,d=1/0,l=-1/0;for(;t.pos<e;){if(r<=0){let w=t.readVarint();if(s=w&7,r=w>>3,r===0)continue}if(r--,s===1||s===2)n+=t.readSVarint(),o+=t.readSVarint(),n<h&&(h=n),n>a&&(a=n),o<d&&(d=o),o>l&&(l=o);else if(s!==7)throw new Error(`unknown command ${s}`)}return[h,d,a,l]}toGeoJSON(t,e,s){let r=this.extent*Math.pow(2,s),n=this.extent*t,o=this.extent*e,h=this.loadGeometry();function a(u){return[(u.x+n)*360/r-180,360/Math.PI*Math.atan(Math.exp((1-(u.y+o)*2/r)*Math.PI))-90]}function d(u){return u.map(a)}let l;if(this.type===1){let u=[];for(let P of h)u.push(P[0]);let c=d(u);l=u.length===1?{type:"Point",coordinates:c[0]}:{type:"MultiPoint",coordinates:c}}else if(this.type===2){let u=h.map(d);l=u.length===1?{type:"LineString",coordinates:u[0]}:{type:"MultiLineString",coordinates:u}}else if(this.type===3){let u=B(h),c=[];for(let P of u)c.push(P.map(d));l=c.length===1?{type:"Polygon",coordinates:c[0]}:{type:"MultiPolygon",coordinates:c}}else throw new Error("unknown feature type");let w={type:"Feature",geometry:l,properties:this.properties};return this.id!=null&&(w.id=this.id),w}};p.types=["Unknown","Point","LineString","Polygon"];function B(i){let t=i.length;if(t<=1)return[i];let e=[],s,r;for(let n=0;n<t;n++){let o=D(i[n]);o!==0&&(r===void 0&&(r=o<0),r===o<0?(s&&e.push(s),s=[i[n]]):s&&s.push(i[n]))}return s&&e.push(s),e}function D(i){let t=0;for(let e=0,s=i.length,r=s-1,n,o;e<s;r=e++)n=i[e],o=i[r],t+=(o.x-n.x)*(n.y+o.y);return t}var S=class{constructor(t,e){for(this.version=1,this.name="",this.extent=4096,this.length=0,this._pbf=t,this._keys=[],this._values=[],this._features=[],e===void 0&&(e=t.length);t.pos<e;){let s=t.readVarint();s===10?this.name=t.readString():s===18?(this._features.push(t.pos),t.skip(s)):s===26?this._keys.push(t.readString()):s===34?this._values.push(T(t)):s===40?this.extent=t.readVarint():s===120?this.version=t.readVarint():t.skip(s)}this.length=this._features.length}feature(t){if(t<0||t>=this._features.length)throw new Error("feature index out of bounds");this._pbf.pos=this._features[t];let e=this._pbf.readVarint()+this._pbf.pos;return new p(this._pbf,e,this.extent,this._keys,this._values)}};function T(i){let t=null,e=i.readVarint()+i.pos;for(;i.pos<e;){let s=i.readVarint();t=s===10?i.readString():s===21?i.readFloat():s===25?i.readDouble():s===32?i.readVarint64():s===40?i.readVarint():s===48?i.readSVarint():s===56?i.readBoolean():(i.skip(s),null)}if(t==null)throw new Error("unknown feature value");return t}var g=class{constructor(t,e=t.length){let s=Object.create(null);for(;t.pos<e;){let r=t.readVarint();if(r===26){let n=new S(t,t.readVarint()+t.pos);n.length&&(s[n.name]=n)}else t.skip(r)}this.layers=s}};var m=23283064365386963e-26,I=12,E=typeof TextDecoder>"u"?null:new TextDecoder("utf-8"),k=0,V=1,y=2,_=5,F=class{constructor(t=new Uint8Array(16)){this.buf=ArrayBuffer.isView(t)?t:new Uint8Array(t),this.dataView=new DataView(this.buf.buffer),this.pos=0,this.type=0,this.length=this.buf.length}readFields(t,e,s=this.length){for(;this.pos<s;){let r=this.readVarint(),n=r>>3,o=this.pos;this.type=r&7,t(n,e,this),this.pos===o&&this.skip(r)}return e}readMessage(t,e){return this.readFields(t,e,this.readVarint()+this.pos)}readFixed32(){let t=this.dataView.getUint32(this.pos,!0);return this.pos+=4,t}readSFixed32(){let t=this.dataView.getInt32(this.pos,!0);return this.pos+=4,t}readFixed64(){let t=this.dataView.getUint32(this.pos,!0)+this.dataView.getUint32(this.pos+4,!0)*4294967296;return this.pos+=8,t}readSFixed64(){let t=this.dataView.getUint32(this.pos,!0)+this.dataView.getInt32(this.pos+4,!0)*4294967296;return this.pos+=8,t}readFloat(){let t=this.dataView.getFloat32(this.pos,!0);return this.pos+=4,t}readDouble(){let t=this.dataView.getFloat64(this.pos,!0);return this.pos+=8,t}readVarint(t){let e=this.buf,s,r;return r=e[this.pos++],s=r&127,r<128||(r=e[this.pos++],s|=(r&127)<<7,r<128)||(r=e[this.pos++],s|=(r&127)<<14,r<128)||(r=e[this.pos++],s|=(r&127)<<21,r<128)?s:(r=e[this.pos],s|=(r&15)<<28,C(s,t,this))}readVarint64(){return this.readVarint(!0)}readSVarint(){let t=this.readVarint();return t%2===1?(t+1)/-2:t/2}readBoolean(){return!!this.readVarint()}readString(){let t=this.readVarint()+this.pos,e=this.pos;return this.pos=t,t-e>=I&&E?E.decode(this.buf.subarray(e,t)):X(this.buf,e,t)}readBytes(){let t=this.readVarint()+this.pos,e=this.buf.subarray(this.pos,t);return this.pos=t,e}readPackedVarint(t=[],e){let s=this.readPackedEnd();for(;this.pos<s;)t.push(this.readVarint(e));return t}readPackedSVarint(t=[]){let e=this.readPackedEnd();for(;this.pos<e;)t.push(this.readSVarint());return t}readPackedBoolean(t=[]){let e=this.readPackedEnd();for(;this.pos<e;)t.push(this.readBoolean());return t}readPackedFloat(t=[]){let e=this.readPackedEnd();for(;this.pos<e;)t.push(this.readFloat());return t}readPackedDouble(t=[]){let e=this.readPackedEnd();for(;this.pos<e;)t.push(this.readDouble());return t}readPackedFixed32(t=[]){let e=this.readPackedEnd();for(;this.pos<e;)t.push(this.readFixed32());return t}readPackedSFixed32(t=[]){let e=this.readPackedEnd();for(;this.pos<e;)t.push(this.readSFixed32());return t}readPackedFixed64(t=[]){let e=this.readPackedEnd();for(;this.pos<e;)t.push(this.readFixed64());return t}readPackedSFixed64(t=[]){let e=this.readPackedEnd();for(;this.pos<e;)t.push(this.readSFixed64());return t}readPackedEnd(){return this.type===y?this.readVarint()+this.pos:this.pos+1}skip(t){let e=t&7;if(e===k)for(;this.buf[this.pos++]>127;);else if(e===y)this.pos=this.readVarint()+this.pos;else if(e===_)this.pos+=4;else if(e===V)this.pos+=8;else throw new Error(`Unimplemented type: ${e}`)}writeTag(t,e){this.writeVarint(t<<3|e)}realloc(t){let e=this.length||16;for(;e<this.pos+t;)e*=2;if(e!==this.length){let s=new Uint8Array(e);s.set(this.buf),this.buf=s,this.dataView=new DataView(s.buffer),this.length=e}}finish(){return this.length=this.pos,this.pos=0,this.buf.subarray(0,this.length)}writeFixed32(t){this.realloc(4),this.dataView.setInt32(this.pos,t,!0),this.pos+=4}writeSFixed32(t){this.realloc(4),this.dataView.setInt32(this.pos,t,!0),this.pos+=4}writeFixed64(t){this.realloc(8),this.dataView.setInt32(this.pos,t&-1,!0),this.dataView.setInt32(this.pos+4,Math.floor(t*m),!0),this.pos+=8}writeSFixed64(t){this.realloc(8),this.dataView.setInt32(this.pos,t&-1,!0),this.dataView.setInt32(this.pos+4,Math.floor(t*m),!0),this.pos+=8}writeVarint(t){if(t=+t||0,t>268435455||t<0){L(t,this);return}this.realloc(4),this.buf[this.pos++]=t&127|(t>127?128:0),!(t<=127)&&(this.buf[this.pos++]=(t>>>=7)&127|(t>127?128:0),!(t<=127)&&(this.buf[this.pos++]=(t>>>=7)&127|(t>127?128:0),!(t<=127)&&(this.buf[this.pos++]=t>>>7&127)))}writeSVarint(t){this.writeVarint(t<0?-t*2-1:t*2)}writeBoolean(t){this.writeVarint(+t)}writeString(t){t=String(t),this.realloc(t.length*4),this.pos++;let e=this.pos;this.pos=$(this.buf,t,this.pos);let s=this.pos-e;s>=128&&M(e,s,this),this.pos=e-1,this.writeVarint(s),this.pos+=s}writeFloat(t){this.realloc(4),this.dataView.setFloat32(this.pos,t,!0),this.pos+=4}writeDouble(t){this.realloc(8),this.dataView.setFloat64(this.pos,t,!0),this.pos+=8}writeBytes(t){let e=t.length;this.writeVarint(e),this.realloc(e);for(let s=0;s<e;s++)this.buf[this.pos++]=t[s]}writeRawMessage(t,e){this.pos++;let s=this.pos;t(e,this);let r=this.pos-s;r>=128&&M(s,r,this),this.pos=s-1,this.writeVarint(r),this.pos+=r}writeMessage(t,e,s){this.writeTag(t,y),this.writeRawMessage(e,s)}writePackedVarint(t,e){e.length&&this.writeMessage(t,H,e)}writePackedSVarint(t,e){e.length&&this.writeMessage(t,R,e)}writePackedBoolean(t,e){e.length&&this.writeMessage(t,N,e)}writePackedFloat(t,e){e.length&&this.writeMessage(t,q,e)}writePackedDouble(t,e){e.length&&this.writeMessage(t,G,e)}writePackedFixed32(t,e){e.length&&this.writeMessage(t,j,e)}writePackedSFixed32(t,e){e.length&&this.writeMessage(t,v,e)}writePackedFixed64(t,e){e.length&&this.writeMessage(t,O,e)}writePackedSFixed64(t,e){e.length&&this.writeMessage(t,W,e)}writeBytesField(t,e){this.writeTag(t,y),this.writeBytes(e)}writeFixed32Field(t,e){this.writeTag(t,_),this.writeFixed32(e)}writeSFixed32Field(t,e){this.writeTag(t,_),this.writeSFixed32(e)}writeFixed64Field(t,e){this.writeTag(t,V),this.writeFixed64(e)}writeSFixed64Field(t,e){this.writeTag(t,V),this.writeSFixed64(e)}writeVarintField(t,e){this.writeTag(t,k),this.writeVarint(e)}writeSVarintField(t,e){this.writeTag(t,k),this.writeSVarint(e)}writeStringField(t,e){this.writeTag(t,y),this.writeString(e)}writeFloatField(t,e){this.writeTag(t,_),this.writeFloat(e)}writeDoubleField(t,e){this.writeTag(t,V),this.writeDouble(e)}writeBooleanField(t,e){this.writeVarintField(t,+e)}};function C(i,t,e){let s=e.buf,r,n;if(n=s[e.pos++],r=(n&112)>>4,n<128||(n=s[e.pos++],r|=(n&127)<<3,n<128)||(n=s[e.pos++],r|=(n&127)<<10,n<128)||(n=s[e.pos++],r|=(n&127)<<17,n<128)||(n=s[e.pos++],r|=(n&127)<<24,n<128)||(n=s[e.pos++],r|=(n&1)<<31,n<128))return f(i,r,t);throw new Error("Expected varint not more than 10 bytes")}function f(i,t,e){return e?t*4294967296+(i>>>0):(t>>>0)*4294967296+(i>>>0)}function L(i,t){let e,s;if(i>=0?(e=i%4294967296|0,s=i/4294967296|0):(e=~(-i%4294967296),s=~(-i/4294967296),e^4294967295?e=e+1|0:(e=0,s=s+1|0)),i>=18446744073709552e3||i<-18446744073709552e3)throw new Error("Given varint doesn't fit into 10 bytes");t.realloc(10),A(e,s,t),U(s,t)}function A(i,t,e){e.buf[e.pos++]=i&127|128,i>>>=7,e.buf[e.pos++]=i&127|128,i>>>=7,e.buf[e.pos++]=i&127|128,i>>>=7,e.buf[e.pos++]=i&127|128,i>>>=7,e.buf[e.pos]=i&127}function U(i,t){let e=(i&7)<<4;t.buf[t.pos++]|=e|((i>>>=3)?128:0),i&&(t.buf[t.pos++]=i&127|((i>>>=7)?128:0),i&&(t.buf[t.pos++]=i&127|((i>>>=7)?128:0),i&&(t.buf[t.pos++]=i&127|((i>>>=7)?128:0),i&&(t.buf[t.pos++]=i&127|((i>>>=7)?128:0),i&&(t.buf[t.pos++]=i&127)))))}function M(i,t,e){let s=t<=16383?1:t<=2097151?2:t<=268435455?3:Math.floor(Math.log(t)/(Math.LN2*7));e.realloc(s);for(let r=e.pos-1;r>=i;r--)e.buf[r+s]=e.buf[r]}function H(i,t){for(let e=0;e<i.length;e++)t.writeVarint(i[e])}function R(i,t){for(let e=0;e<i.length;e++)t.writeSVarint(i[e])}function q(i,t){for(let e=0;e<i.length;e++)t.writeFloat(i[e])}function G(i,t){for(let e=0;e<i.length;e++)t.writeDouble(i[e])}function N(i,t){for(let e=0;e<i.length;e++)t.writeBoolean(i[e])}function j(i,t){for(let e=0;e<i.length;e++)t.writeFixed32(i[e])}function v(i,t){for(let e=0;e<i.length;e++)t.writeSFixed32(i[e])}function O(i,t){for(let e=0;e<i.length;e++)t.writeFixed64(i[e])}function W(i,t){for(let e=0;e<i.length;e++)t.writeSFixed64(i[e])}function X(i,t,e){let s="",r=t;for(;r<e;){let n=i[r],o=null,h=n>239?4:n>223?3:n>191?2:1;if(r+h>e)break;let a,d,l;h===1?n<128&&(o=n):h===2?(a=i[r+1],(a&192)===128&&(o=(n&31)<<6|a&63,o<=127&&(o=null))):h===3?(a=i[r+1],d=i[r+2],(a&192)===128&&(d&192)===128&&(o=(n&15)<<12|(a&63)<<6|d&63,(o<=2047||o>=55296&&o<=57343)&&(o=null))):h===4&&(a=i[r+1],d=i[r+2],l=i[r+3],(a&192)===128&&(d&192)===128&&(l&192)===128&&(o=(n&15)<<18|(a&63)<<12|(d&63)<<6|l&63,(o<=65535||o>=1114112)&&(o=null))),o===null?(o=65533,h=1):o>65535&&(o-=65536,s+=String.fromCharCode(o>>>10&1023|55296),o=56320|o&1023),s+=String.fromCharCode(o),r+=h}return s}function $(i,t,e){for(let s=0,r,n;s<t.length;s++){if(r=t.charCodeAt(s),r>55295&&r<57344)if(n)if(r<56320){i[e++]=239,i[e++]=191,i[e++]=189,n=r;continue}else r=n-55296<<10|r-56320|65536,n=null;else{r>56319||s+1===t.length?(i[e++]=239,i[e++]=191,i[e++]=189):n=r;continue}else n&&(i[e++]=239,i[e++]=191,i[e++]=189,n=null);r<128?i[e++]=r:(r<2048?i[e++]=r>>6|192:(r<65536?i[e++]=r>>12|224:(i[e++]=r>>18|240,i[e++]=r>>12&63|128),i[e++]=r>>6&63|128),i[e++]=r&63|128)}return e}window.VT={VectorTile:g,Pbf:F};})();
+</script>
 <script>
 (function(){
 'use strict';
@@ -253,7 +255,7 @@ const store=Object.assign({routes:{},current:null,alarms:{},settings:{}},LS.get(
 const settings=Object.assign({theme:'dark',rot:false,near:true,wake:true,radius:80,hideBanner:false},store.settings||{});
 function persist(){store.settings=settings;LS.set(KEY,store)}
 let RAW=null,cur=null,lastModel=null,lastNext=-2,busy=false;
-const S={manual:null,edit:false,follow:false,mode:'prev'};
+const S={manual:null,edit:false,follow:false,mode:'prev',pick:null};
 const G={id:null,on:false,last:null,onRoute:false,cur:null,minD:1e12,dRoute:null,err:null};
 const DEMO={on:false,t:0,speed:60,paused:false,ts:0,head:0};
 const TEST={now:null};
@@ -326,6 +328,7 @@ async function loadStyles(){
     const r=await fetchT(STYLE_URL,20000);if(!r.ok)throw new Error('HTTP '+r.status);
     const j=await r.json();if(!j.layers)throw new Error('hibás stílus');
     styles.light=j;styles.dark=darken(j);applyTheme();
+    if(RAW&&RAW.mt!==2)setTimeout(()=>matchFromMap(false),800);
   }catch(e){toast('A térkép nem tölthető le (internet kell) – újrapróbálom…',4000);setTimeout(loadStyles,8000)}
 }
 const map=new maplibregl.Map({container:'map',style:{version:8,sources:{},layers:[{id:'bg',type:'background',paint:{'background-color':'#1a232c'}}]},center:[19.65,47.88],zoom:9,pitch:0,maxPitch:75,attributionControl:false,fadeDuration:0,dragRotate:true,touchPitch:true});
@@ -341,7 +344,7 @@ function applyTheme(){
   if(styles[want]&&curStyle!==want){curStyle=want;mapReady=false;map.setStyle(styles[want],{diff:false})}
 }
 const routeFC=c=>({type:'FeatureCollection',features:cur.path.map((p,k)=>({type:'Feature',properties:{passed:k<c?1:0},geometry:{type:'LineString',coordinates:p.map(q=>[q[1],q[0]])}}))});
-const stopsFC=(c,nx)=>({type:'FeatureCollection',features:cur.stops.map((s,i)=>({type:'Feature',properties:{i:i,passed:i<=c?1:0,next:i===nx?1:0,tr:s.tr?1:0},geometry:{type:'Point',coordinates:[s.lon,s.lat]}}))});
+const stopsFC=(c,nx)=>{const F=[];cur.stops.forEach((s,i)=>{if(s.miss)return;const pr={i:i,passed:i<=c?1:0,next:i===nx?1:0,tr:s.tr?1:0};(s.alt&&s.alt.length?s.alt:[[s.lat,s.lon]]).forEach(q=>F.push({type:'Feature',properties:pr,geometry:{type:'Point',coordinates:[q[1],q[0]]}}))});return{type:'FeatureCollection',features:F}};
 map.on('style.load',()=>{
   if(!curStyle)return;
   map.addSource('route',{type:'geojson',data:{type:'FeatureCollection',features:[]}});
@@ -363,7 +366,15 @@ map.on('style.load',()=>{
   if(cur)render();
 });
 map.on('click',e=>{
-  if(!mapReady||S.edit)return;
+  if(!mapReady)return;
+  if(S.pick!=null){
+    const fs=map.queryRenderedFeatures([[e.point.x-28,e.point.y-28],[e.point.x+28,e.point.y+28]]).filter(f=>f.sourceLayer==='poi'&&f.properties&&(f.properties.class==='bus'||f.properties.subclass==='bus_stop'));
+    let best=null,bd=1e12;fs.forEach(f=>{const q=map.project(f.geometry.coordinates),d=Math.hypot(q.x-e.point.x,q.y-e.point.y);if(d<bd){bd=d;best=f}});
+    if(best)finishPick({lng:best.geometry.coordinates[0],lat:best.geometry.coordinates[1]},best.properties.name);
+    else if(confirm('Itt nincs buszikon. Mégis ide teszed a megállót?'))finishPick(e.lngLat,null);
+    return;
+  }
+  if(S.edit)return;
   const f=map.queryRenderedFeatures([[e.point.x-16,e.point.y-16],[e.point.x+16,e.point.y+16]],{layers:['stops-circle']});
   if(f.length)openStopPopup(+f[0].properties.i);
 });
@@ -409,7 +420,7 @@ function drawRoute(){
   lastKey='';lblKey='';syncMap(true);
 }
 function onDrag(i,mk){
-  const ll=mk.getLngLat();RAW.stops[i].lat=+ll.lat.toFixed(5);RAW.stops[i].lon=+ll.lng.toFixed(5);RAW.stops[i].v=1;
+  const ll=mk.getLngLat();RAW.stops[i].lat=+ll.lat.toFixed(5);RAW.stops[i].lon=+ll.lng.toFixed(5);RAW.stops[i].v=3;delete RAW.stops[i].miss;delete RAW.stops[i].alt;
   delete RAW.geom;RAW.refined=1;saveRaw();cur=prep(RAW);lastKey='';syncMap(true);
 }
 function fitRoute(){
@@ -434,7 +445,7 @@ function removeMe(){if(meMk){meMk.remove();meMk=null}}
 function updateNear(P){
   const clr=()=>{nearData={type:'FeatureCollection',features:[]};if(mapReady&&map.getSource('near'))map.getSource('near').setData(nearData);if(nearMk){nearMk.remove();nearMk=null}};
   if(!P||!settings.near||!cur||S.edit){clr();return}
-  let bi=-1,bd=1e12;cur.stops.forEach((s,i)=>{const d=hav(P,[s.lat,s.lon]);if(d<bd){bd=d;bi=i}});
+  let bi=-1,bd=1e12;cur.stops.forEach((s,i)=>{if(s.miss)return;(s.alt||[[s.lat,s.lon]]).forEach(q=>{const d=hav(P,q);if(d<bd){bd=d;bi=i}})});
   if(bi<0){clr();return}
   const s=cur.stops[bi];
   nearData={type:'FeatureCollection',features:[{type:'Feature',properties:{},geometry:{type:'LineString',coordinates:[[P[1],P[0]],[s.lon,s.lat]]}}]};
@@ -473,7 +484,7 @@ function buildList(){
   const legHead=l=>{const lg=cur.legs[l];return lg?'<div class="sep">'+esc(lg.name||('Szakasz '+(l+1)))+(lg.info?' · '+esc(lg.info):'')+'</div>':''};
   h+=legHead(0);
   st.forEach((s,i)=>{
-    h+='<div class="row" data-i="'+i+'"><div class="t">'+hhmm(s.a)+(s.d-s.a>0.5?'<small>→ '+hhmm(s.d)+'</small>':'')+'</div><div class="n"><b>'+esc(s.n)+'</b>'+(s.km!=null?'<small>'+s.km+' km</small>':'')+'</div></div>';
+    h+='<div class="row" data-i="'+i+'"><div class="t">'+hhmm(s.a)+(s.d-s.a>0.5?'<small>→ '+hhmm(s.d)+'</small>':'')+'</div><div class="n"><b>'+esc(s.n)+'</b>'+(s.miss?'<small style="color:#ff9800">⚠ nincs a térképen </small>':'')+(s.km!=null?'<small>'+s.km+' km</small>':'')+'</div></div>';
     if(s.tr&&i<st.length-1)h+=legHead(s.leg+1);
   });
   $('#list').innerHTML=h;lastNext=-2;
@@ -666,12 +677,18 @@ function render(){
   const m=model();lastModel=m;
   renderTop(m);renderBottom(m);renderList(m);renderMap(m);
 }
+function estBanner(){
+  const nm=RAW.stops.filter(s=>s.miss).length,e=$('#est');
+  if(RAW.mt!==2){e.firstElementChild.textContent='A megállók még nincsenek a térképhez igazítva.';$('#estGo').textContent='Igazítás'}
+  else{e.firstElementChild.textContent=nm+' megálló nincs meg a térképen.';$('#estGo').textContent='Kijelölés'}
+  e.classList.toggle('on',(RAW.mt!==2||nm>0)&&!busy);
+}
 function renderPrev(){
   const st=cur.stops,N=st.length,dur=st[N-1].a-st[0].d,tot=cur.tripKm[N-1]||0;
   $('#pT').textContent=fmtMin(dur);$('#pK').textContent=fmtKm(tot);
   $('#pS').textContent='Indulás '+hhmm(st[0].d)+' · érkezés '+hhmm(st[N-1].a)+' · '+N+' megálló'+(cur.legs.length>1?' · '+cur.legs.length+' busz':'');
   $('#ban1').innerHTML='<div class="t"><small>Útvonal</small><b>'+esc(RAW.name)+'</b></div>';
-  $('#est').classList.toggle('on',!!RAW.est&&!RAW.refined&&!settings.hideBanner);
+  estBanner();
   $('#btnGps').style.display=G.on?'none':'flex';
   document.body.classList.toggle('demo',DEMO.on);
 }
@@ -697,7 +714,7 @@ function renderTop(m){
   }
   $('#ban1').innerHTML='<div class="d"><b>'+esc(big)+'</b><small>'+esc(sub)+'</small></div><div class="t"><small>'+lbl+'</small><b>'+esc(name)+'</b></div>'+(right?'<div class="r">'+right+'</div>':'');
   const b2=$('#ban2');if(then){b2.style.display='';b2.innerHTML=then}else b2.style.display='none';
-  $('#est').classList.toggle('on',!!RAW.est&&!RAW.refined&&!settings.hideBanner);
+  estBanner();
   $('#btnGps').style.display=G.on?'none':'flex';
   document.body.classList.toggle('demo',DEMO.on);
 }
@@ -773,7 +790,7 @@ function loadRoute(id){
   buildList();drawRoute();if(DEMO.on)stopDemo();setMode('prev');S.follow=false;render();
   if(G.last)trackProgress(G.last.P,G.last.acc);
   fitRoute();
-  if(RAW.est&&!RAW.refined&&navigator.onLine!==false)setTimeout(()=>{if(!RAW.refined)refine(true)},1500);
+  if(RAW.mt!==2&&styles.light)setTimeout(()=>matchFromMap(false),800);
 }
 function redraw(){cur=prep(RAW);buildList();drawRoute();render()}
 
@@ -801,42 +818,132 @@ function matchStops(st,els){
   });
   return res;
 }
+function slicePath(pts,d0,d1){
+  const out=[pointAlong(pts,d0)];let acc=0;
+  for(let i=1;i<pts.length;i++){acc+=hav(pts[i-1],pts[i]);if(acc>d0&&acc<d1)out.push(pts[i])}
+  out.push(pointAlong(pts,d1));return out;
+}
 async function fetchGeom(R){
-  const st=R.stops;
-  const coords=st.map(s=>s.lon.toFixed(5)+','+s.lat.toFixed(5)).join(';');
+  const st=R.stops,idx=st.map((s,i)=>i).filter(i=>!st[i].miss);
+  if(idx.length<2)throw new Error('kevés ismert megálló');
+  const coords=idx.map(i=>st[i].lon.toFixed(6)+','+st[i].lat.toFixed(6)).join(';');
   const url='https://router.project-osrm.org/route/v1/driving/'+coords+'?overview=false&steps=true&geometries=geojson&continue_straight=false';
   const r=await fetchT(url,40000);const j=await r.json();
   if(j.code!=='Ok'||!j.routes||!j.routes[0])throw new Error('Útvonaltervező: '+(j.code||r.status));
-  const legs=j.routes[0].legs;if(legs.length!==st.length-1)throw new Error('Váratlan válasz');
-  const geom=legs.map(lg=>{
-    const pts=[];lg.steps.forEach(sp=>{((sp.geometry&&sp.geometry.coordinates)||[]).forEach(c=>{const p=[+c[1].toFixed(5),+c[0].toFixed(5)],q=pts[pts.length-1];if(!q||q[0]!==p[0]||q[1]!==p[1])pts.push(p)})});
-    return pts.length>1?pts:null;
+  const legs=j.routes[0].legs;if(legs.length!==idx.length-1)throw new Error('Váratlan válasz');
+  const geom=new Array(st.length-1).fill(null);
+  legs.forEach((lg,k)=>{
+    const pts=[];lg.steps.forEach(sp=>{((sp.geometry&&sp.geometry.coordinates)||[]).forEach(c=>{const p=[+c[1].toFixed(6),+c[0].toFixed(6)],q=pts[pts.length-1];if(!q||q[0]!==p[0]||q[1]!==p[1])pts.push(p)})});
+    if(pts.length<2)return;
+    const a=idx[k],b=idx[k+1];
+    if(b===a+1){geom[a]=pts;return}
+    // a térképen nem talált köztes megállók ideiglenesen az úton, menetidő-arányosan
+    const L=pathLen(pts),t0=tm(st[a].dep||st[a].arr),t1=tm(st[b].arr);let prev=0;
+    for(let m=a+1;m<=b;m++){
+      const tmm=tm(st[m].arr);
+      const f=m===b?1:((isNaN(t0)||isNaN(t1)||t1<=t0||isNaN(tmm))?(m-a)/(b-a):clamp((tmm-t0)/(t1-t0),0,1));
+      const d=Math.max(prev,f*L);geom[m-1]=slicePath(pts,prev,d);
+      if(m<b){const q=pointAlong(pts,d);st[m].lat=+q[0].toFixed(6);st[m].lon=+q[1].toFixed(6)}
+      prev=d;
+    }
   });
-  (j.waypoints||[]).forEach((w,i)=>{if(!st[i].v&&w.distance<600){st[i].lat=+w.location[1].toFixed(5);st[i].lon=+w.location[0].toFixed(5)}});
   R.geom=geom;return R;
 }
-async function refine(withStops){
+/* ---- megállók a térkép SAJÁT buszmegálló-ikonjaiból (nem becslés) ---- */
+const TZ=14;
+const lon2x=lon=>Math.floor((lon+180)/360*Math.pow(2,TZ));
+const lat2y=lat=>{const r=lat*RAD;return Math.floor((1-Math.log(Math.tan(r)+1/Math.cos(r))/Math.PI)/2*Math.pow(2,TZ))};
+let tileTpl=null;const tileCache={};
+async function getTileTpl(){
+  if(tileTpl)return tileTpl;
+  if(!styles.light)throw new Error('a térkép még nem töltődött be');
+  const srcs=styles.light.sources,src=srcs.openmaptiles||Object.keys(srcs).map(k=>srcs[k]).find(s=>s.type==='vector');
+  if(!src)throw new Error('nincs vektoros forrás');
+  if(src.tiles){tileTpl=src.tiles[0];return tileTpl}
+  const r=await fetchT(src.url,20000);const j=await r.json();tileTpl=j.tiles[0];return tileTpl;
+}
+function tileStops(x,y){
+  const k=x+'/'+y;if(tileCache[k])return tileCache[k];
+  const pr=(async()=>{
+    const url=(await getTileTpl()).replace('{z}',TZ).replace('{x}',x).replace('{y}',y);
+    const r=await fetchT(url,25000);if(r.status===404||r.status===204)return[];if(!r.ok)throw new Error('HTTP '+r.status);
+    const vt=new VT.VectorTile(new VT.Pbf(new Uint8Array(await r.arrayBuffer())));
+    const L=vt.layers.poi,out=[];if(!L)return out;
+    for(let i=0;i<L.length;i++){
+      const f=L.feature(i),q=f.properties;
+      if(!(q.class==='bus'||q.subclass==='bus_stop'||q.subclass==='bus_station'))continue;
+      const nm=q.name||q['name:hu']||q['name:latin'];if(!nm)continue;
+      const g=f.toGeoJSON(x,y,TZ);if(!g.geometry)continue;
+      const c=g.geometry.type==='Point'?g.geometry.coordinates:g.geometry.type==='MultiPoint'?g.geometry.coordinates[0]:null;if(!c)continue;
+      out.push({name:nm,lat:c[1],lon:c[0]});
+    }
+    return out;
+  })();
+  tileCache[k]=pr;pr.catch(()=>{delete tileCache[k]});return pr;
+}
+async function pool(items,n,fn){let i=0;await Promise.all(Array.from({length:n},async()=>{while(i<items.length)await fn(items[i++])}))}
+function nameSim(a,b){const j=jacc(a,b),sa=new Set(a);let hit=0;b.forEach(x=>{if(sa.has(x))hit++});return Math.max(j,b.length>=2?0.9*hit/b.length:0)}
+async function matchFromMap(force){
   if(busy)return;busy=true;
   try{
     const R=JSON.parse(JSON.stringify(RAW)),st=R.stops;
-    if(withStops){
-      toast('OSM buszmegállók letöltése…',60000);
-      const lats=st.map(s=>s.lat),lons=st.map(s=>s.lon);
-      const bb=[Math.min.apply(0,lats)-0.06,Math.min.apply(0,lons)-0.09,Math.max.apply(0,lats)+0.06,Math.max.apply(0,lons)+0.09].map(x=>+x.toFixed(4));
-      const els=await overpass(bb);
-      const mt=matchStops(st,els);
-      const dl=[],dn=[];let n=0;
-      mt.forEach((c,i)=>{if(c){n++;dl.push(c.lat-st[i].lat);dn.push(c.lon-st[i].lon)}});
-      if(n>=3){const sl=median(dl),sn=median(dn);st.forEach((s,i)=>{if(mt[i]){s.lat=+mt[i].lat.toFixed(5);s.lon=+mt[i].lon.toFixed(5);s.v=1}else{s.lat=+(s.lat+sl).toFixed(5);s.lon=+(s.lon+sn).toFixed(5)}})}
-      else toast('Kevés egyező megálló az OSM-ben ('+n+') – a pozíciók nem változtak',4000);
-      R.refined=1;R.matched=n;
-    }
-    toast('Útvonal tervezése…',60000);
-    await fetchGeom(R);R.refined=1;
+    if(force)st.forEach(s=>{if(s.v!==3){delete s.v;delete s.alt}});
+    const todo=st.map((s,i)=>i).filter(i=>st[i].v!==3);
+    const need=new Set();
+    todo.forEach(i=>{const s=st[i],x=lon2x(s.lon),y=lat2y(s.lat);for(let dx=-2;dx<=2;dx++)for(let dy=-2;dy<=2;dy++)need.add((x+dx)+'/'+(y+dy))});
+    const keys=Array.from(need);let done=0,fail=0;const all=[];
+    toast('Buszmegálló-ikonok keresése a térképen…',120000);
+    await pool(keys,6,async k=>{const xy=k.split('/').map(Number);try{(await tileStops(xy[0],xy[1])).forEach(c=>all.push(c))}catch(e){fail++}done++;if(done%15===0)toast('Térkép átnézése '+done+'/'+keys.length,120000)});
+    if(keys.length&&fail===keys.length)throw new Error('a térkép adatai nem tölthetők le');
+    const cands=all.map(c=>{const tk=nameTokens(c.name);return Object.assign({tk:tk,key:tk.join(' ')},c)});
+    const missing=[];
+    todo.forEach(i=>{
+      const s=st[i],tk=nameTokens(s.n);let best=null,bs=-1;
+      cands.forEach(c=>{const d=hav([s.lat,s.lon],[c.lat,c.lon]);if(d>4500)return;const sim=nameSim(tk,c.tk);if(sim<0.6)return;const sc=sim-d/15000;if(sc>bs){bs=sc;best=c}});
+      if(!best){s.miss=1;missing.push(i);return}
+      const grp=[];cands.forEach(c=>{if(c.key===best.key&&hav([best.lat,best.lon],[c.lat,c.lon])<350&&!grp.some(g=>hav([g.lat,g.lon],[c.lat,c.lon])<8))grp.push(c)});
+      s.lat=+(grp.reduce((a,g)=>a+g.lat,0)/grp.length).toFixed(6);s.lon=+(grp.reduce((a,g)=>a+g.lon,0)/grp.length).toFixed(6);
+      if(grp.length>1)s.alt=grp.map(g=>[+g.lat.toFixed(6),+g.lon.toFixed(6)]);else delete s.alt;
+      s.mapName=best.name;s.v=2;delete s.miss;
+    });
+    if(todo.length&&missing.length===todo.length)throw new Error('egyetlen megállót sem találtam a térképen');
+    R.mt=2;R.refined=1;R.est=missing.length?1:0;R.missing=missing.length;
+    toast('Útvonal megrajzolása az utakon…',60000);
+    try{await fetchGeom(R)}catch(e){delete R.geom;toast('Az útvonalvonal nem rajzolható meg: '+e.message,5000)}
     RAW=R;saveRaw();redraw();fitRoute();
-    toast(withStops?('Kész: '+(R.matched||0)+'/'+st.length+' megálló pontosítva, útvonal megrajzolva'):'Útvonal megrajzolva',5000);
+    if(missing.length)setTimeout(askMissing,600);
+    else toast('Mind a '+st.length+' megálló a térkép buszikonjaira igazítva',5000);
   }catch(e){toast('Nem sikerült: '+(e&&e.message?e.message:e)+' (internet kell)',6000)}
-  finally{busy=false}
+  finally{busy=false;if(cur)render()}
+}
+async function refine(withStops){
+  if(withStops)return matchFromMap(true);
+  if(busy)return;busy=true;
+  try{toast('Útvonal tervezése…',60000);const R=JSON.parse(JSON.stringify(RAW));await fetchGeom(R);RAW=R;saveRaw();redraw();toast('Útvonal megrajzolva',4000)}
+  catch(e){toast('Nem sikerült: '+e.message+' (internet kell)',6000)}finally{busy=false}
+}
+function askMissing(){
+  const ms=RAW.stops.map((s,i)=>i).filter(i=>RAW.stops[i].miss);
+  if(!ms.length){closeModal();return}
+  modal('Ezeket nem találom a térképen',
+   '<div class="help">Ezeknek a megállóknak a nevét nem találtam a térkép buszikonjai között. Nem találgatok: bökj a <b>Kijelölöm</b> gombra, aztán a térképen a megálló <b>buszikonjára</b>. (Addig csak ideiglenesen, menetidő alapján, az úton jelennek meg.)</div>'+
+   ms.map(i=>'<div class="rrow"><div class="rn"><b>'+esc(RAW.stops[i].n)+'</b><small>'+esc(RAW.stops[i].arr||'')+'</small></div><button class="btn" data-pick="'+i+'">Kijelölöm</button></div>').join(''),
+   body=>body.addEventListener('click',e=>{const b=e.target.closest('[data-pick]');if(b)startPick(+b.dataset.pick)}));
+}
+function startPick(i){
+  closeModal();closeSheet();S.pick=i;S.follow=false;syncFollowUI();
+  const st=RAW.stops,b=new maplibregl.LngLatBounds();
+  [i-1,i,i+1].forEach(k=>{if(st[k])b.extend([st[k].lon,st[k].lat])});
+  map.fitBounds(b,{padding:80,maxZoom:15.5,pitch:0,bearing:0,duration:600});
+  toast('Bökj a(z) „'+st[i].n+'” buszikonjára a térképen',9000);
+}
+async function finishPick(ll,name){
+  const i=S.pick;S.pick=null;const s=RAW.stops[i];
+  s.lat=+ll.lat.toFixed(6);s.lon=+ll.lng.toFixed(6);s.v=3;delete s.miss;delete s.alt;if(name)s.mapName=name;
+  RAW.est=RAW.stops.some(x=>x.miss)?1:0;saveRaw();redraw();
+  toast('„'+s.n+'” rögzítve'+(name?' ('+name+')':''),3500);
+  try{const R=JSON.parse(JSON.stringify(RAW));await fetchGeom(R);RAW=R;saveRaw();redraw()}catch(e){}
+  if(RAW.est)setTimeout(askMissing,800);
 }
 
 /* ============ import / export ============ */
@@ -899,7 +1006,7 @@ function openMenu(){
    '<div class="menu">'+
    '<button data-a="routes">🚌 Útvonalak váltása</button>'+
    '<button data-a="import">➕ Új útvonal / importálás</button>'+
-   '<button data-a="refine">🎯 Megállók pontosítása (internet)</button>'+
+   '<button data-a="refine">🎯 Megállók újraigazítása a térkép buszikonjaihoz</button>'+
    '<button data-a="geom">🛣️ Útvonalvonal újrarajzolása (internet)</button>'+
    '<button data-a="drag">'+(S.edit?'✅ Áthelyezés kész':'👆 Megállók áthelyezése húzással')+'</button>'+
    '<button data-a="edit">✏️ Útvonal szerkesztése (JSON)</button>'+
@@ -985,7 +1092,7 @@ function openEdit(){
 /* ============ wiring ============ */
 $('#btnMenu').onclick=openMenu;
 $('#estX').onclick=()=>{settings.hideBanner=true;persist();$('#est').classList.remove('on')};
-$('#estGo').onclick=()=>refine(true);
+$('#estGo').onclick=()=>{if(RAW.mt===2&&RAW.stops.some(s=>s.miss))askMissing();else matchFromMap(false)};
 document.documentElement.dataset.theme=settings.theme==='dark'?'dark':'light';syncFollowUI();
 const start=store.current&&getRaw(store.current)?store.current:BUILTIN[0].id;
 loadRoute(start);loadStyles();
