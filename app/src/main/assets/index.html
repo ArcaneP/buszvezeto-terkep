@@ -328,7 +328,7 @@ async function loadStyles(){
     const r=await fetchT(STYLE_URL,20000);if(!r.ok)throw new Error('HTTP '+r.status);
     const j=await r.json();if(!j.layers)throw new Error('hibás stílus');
     styles.light=j;styles.dark=darken(j);applyTheme();
-    if(RAW&&RAW.mt!==2)setTimeout(()=>matchFromMap(false),800);
+    if(RAW&&RAW.mt!==3)setTimeout(()=>matchFromMap(false),800);
   }catch(e){toast('A térkép nem tölthető le (internet kell) – újrapróbálom…',4000);setTimeout(loadStyles,8000)}
 }
 const map=new maplibregl.Map({container:'map',style:{version:8,sources:{},layers:[{id:'bg',type:'background',paint:{'background-color':'#1a232c'}}]},center:[19.65,47.88],zoom:9,pitch:0,maxPitch:75,attributionControl:false,fadeDuration:0,dragRotate:true,touchPitch:true});
@@ -359,6 +359,16 @@ map.on('style.load',()=>{
     'circle-stroke-color':['case',['==',['get','tr'],1],'#ffb300','#0b6bff']}});
   map.addSource('near',{type:'geojson',data:nearData});
   map.addLayer({id:'near-line',type:'line',source:'near',layout:{'line-cap':'round'},paint:{'line-color':'#ff9800','line-width':4,'line-dasharray':[1.5,1.5]}});
+  try{
+    if(map.getSource('openmaptiles')){
+      let font=['Noto Sans Regular'];(map.getStyle().layers||[]).some(l=>{if(l.layout&&Array.isArray(l.layout['text-font'])){font=l.layout['text-font'];return true}});
+      const dk=settings.theme==='dark',flt=['any',['==',['get','class'],'bus'],['==',['get','subclass'],'bus_stop'],['==',['get','subclass'],'bus_station']];
+      map.addLayer({id:'bus-all-dot',type:'circle',source:'openmaptiles','source-layer':'poi',minzoom:13.5,filter:flt,paint:{'circle-radius':4,'circle-color':'#1e88e5','circle-stroke-width':1.5,'circle-stroke-color':'#fff'}},'route-casing');
+      map.addLayer({id:'bus-all-name',type:'symbol',source:'openmaptiles','source-layer':'poi',minzoom:14.5,filter:flt,
+        layout:{'text-field':['coalesce',['get','name:hu'],['get','name']],'text-font':font,'text-size':12.5,'text-offset':[0,0.9],'text-anchor':'top','text-max-width':9,'text-allow-overlap':false,'text-optional':true},
+        paint:{'text-color':dk?'#9fd0ff':'#0b4a8f','text-halo-color':dk?'#0b1118':'#ffffff','text-halo-width':1.6}});
+    }
+  }catch(e){}
   mapReady=true;
   if(S.edit)map.setLayoutProperty('stops-circle','visibility','none');
   lastKey='';lblKey='';
@@ -387,7 +397,7 @@ function syncFollowUI(){$('#btnRecenter').classList.toggle('on',!S.follow);$('#b
 
 function openStopPopup(i){
   const s=cur.stops[i];const d=document.createElement('div');
-  d.innerHTML='<b>'+esc(s.n)+'</b><br>'+hhmm(s.a)+(s.d>s.a?' → '+hhmm(s.d):'')+(s.km!=null?' · '+s.km+' km':'')+'<div class="pbtn"><button>📍 Ez a következő megálló</button></div>';
+  d.innerHTML='<b>'+esc(s.n)+'</b><br>'+hhmm(s.a)+(s.d>s.a?' → '+hhmm(s.d):'')+(s.km!=null?' · '+s.km+' km':'')+(s.mapName?'<br><small>Térképen: '+esc(s.mapName)+(s.both?' ✓✓':'')+'</small>':(s.miss?'<br><small style="color:#ff9800">⚠ nincs a térképen</small>':''))+'<div class="pbtn"><button>📍 Ez a következő megálló</button></div>';
   d.querySelector('button').onclick=()=>{forceCur(i-1);popup&&popup.remove()};
   if(popup)popup.remove();
   popup=new maplibregl.Popup({offset:14}).setLngLat([s.lon,s.lat]).setDOMContent(d).addTo(map);
@@ -679,9 +689,9 @@ function render(){
 }
 function estBanner(){
   const nm=RAW.stops.filter(s=>s.miss).length,e=$('#est');
-  if(RAW.mt!==2){e.firstElementChild.textContent='A megállók még nincsenek a térképhez igazítva.';$('#estGo').textContent='Igazítás'}
+  if(RAW.mt!==3){e.firstElementChild.textContent='A megállók még nincsenek a térképhez igazítva.';$('#estGo').textContent='Igazítás'}
   else{e.firstElementChild.textContent=nm+' megálló nincs meg a térképen.';$('#estGo').textContent='Kijelölés'}
-  e.classList.toggle('on',(RAW.mt!==2||nm>0)&&!busy);
+  e.classList.toggle('on',(RAW.mt!==3||nm>0)&&!busy);
 }
 function renderPrev(){
   const st=cur.stops,N=st.length,dur=st[N-1].a-st[0].d,tot=cur.tripKm[N-1]||0;
@@ -790,7 +800,7 @@ function loadRoute(id){
   buildList();drawRoute();if(DEMO.on)stopDemo();setMode('prev');S.follow=false;render();
   if(G.last)trackProgress(G.last.P,G.last.acc);
   fitRoute();
-  if(RAW.mt!==2&&styles.light)setTimeout(()=>matchFromMap(false),800);
+  if(RAW.mt!==3&&styles.light)setTimeout(()=>matchFromMap(false),800);
 }
 function redraw(){cur=prep(RAW);buildList();drawRoute();render()}
 
@@ -882,7 +892,31 @@ function tileStops(x,y){
   tileCache[k]=pr;pr.catch(()=>{delete tileCache[k]});return pr;
 }
 async function pool(items,n,fn){let i=0;await Promise.all(Array.from({length:n},async()=>{while(i<items.length)await fn(items[i++])}))}
-function nameSim(a,b){const j=jacc(a,b),sa=new Set(a);let hit=0;b.forEach(x=>{if(sa.has(x))hit++});return Math.max(j,b.length>=2?0.9*hit/b.length:0)}
+function lev(a,b){const m=a.length,n=b.length;if(!m||!n)return Math.max(m,n);let p=Array.from({length:n+1},(_,j)=>j);for(let i=1;i<=m;i++){const c=[i];for(let j=1;j<=n;j++)c[j]=Math.min(p[j]+1,c[j-1]+1,p[j-1]+(a[i-1]===b[j-1]?0:1));p=c}return p[n]}
+const levR=(a,b)=>1-lev(a,b)/Math.max(a.length,b.length,1);
+function nameSim(a,b){
+  const j=jacc(a,b),sa=new Set(a);let hit=0;b.forEach(x=>{if(sa.has(x))hit++});
+  let s=Math.max(j,b.length>=2?0.9*hit/b.length:0);
+  const ca=a.join(''),cb=b.join('');if(!cb)return s;
+  if(ca===cb)return 1;
+  if(cb.length>=6&&ca.indexOf(cb)>=0)s=Math.max(s,0.85);        // pl. „Eperjes telep” ⊂ „Salgótarján Eperjestelep”
+  if(ca.length>=6&&cb.indexOf(ca)>=0)s=Math.max(s,0.85);
+  s=Math.max(s,levR(ca,cb)>=0.85?0.82:0);
+  if(a.length>1){const ra=a.slice(1).join('');if(ra.length>=5){if(ra===cb)s=Math.max(s,0.9);else if(levR(ra,cb)>=0.8)s=Math.max(s,0.78)}}   // település nélkül
+  return s;
+}
+async function overpassStops(st){
+  const lats=st.map(s=>s.lat),lons=st.map(s=>s.lon);
+  const bb=[Math.min.apply(0,lats)-0.05,Math.min.apply(0,lons)-0.07,Math.max.apply(0,lats)+0.05,Math.max.apply(0,lons)+0.07].map(x=>x.toFixed(4)).join(',');
+  const q='[out:json][timeout:40];(node["highway"="bus_stop"]('+bb+');node["public_transport"="platform"]["bus"="yes"]('+bb+');node["amenity"="bus_station"]('+bb+'););out body;';
+  for(const u of ['https://overpass-api.de/api/interpreter','https://overpass.kumi.systems/api/interpreter']){
+    try{const r=await fetchT(u+'?data='+encodeURIComponent(q),45000);if(!r.ok)continue;const j=await r.json();const out=[];
+      (j.elements||[]).forEach(e=>{if(e.lat==null)return;const tg=e.tags||{};const nm=tg.name||tg.official_name;
+        ['name','official_name','alt_name','old_name','local_name','short_name'].forEach(k=>{if(tg[k])String(tg[k]).split(';').forEach(v=>out.push({name:nm||v,alias:v,lat:e.lat,lon:e.lon,src:'osm'}))})});
+      return out}catch(e){}
+  }
+  return null;
+}
 async function matchFromMap(force){
   if(busy)return;busy=true;
   try{
@@ -893,26 +927,29 @@ async function matchFromMap(force){
     todo.forEach(i=>{const s=st[i],x=lon2x(s.lon),y=lat2y(s.lat);for(let dx=-2;dx<=2;dx++)for(let dy=-2;dy<=2;dy++)need.add((x+dx)+'/'+(y+dy))});
     const keys=Array.from(need);let done=0,fail=0;const all=[];
     toast('Buszmegálló-ikonok keresése a térképen…',120000);
+    const ovP=overpassStops(st);
     await pool(keys,6,async k=>{const xy=k.split('/').map(Number);try{(await tileStops(xy[0],xy[1])).forEach(c=>all.push(c))}catch(e){fail++}done++;if(done%15===0)toast('Térkép átnézése '+done+'/'+keys.length,120000)});
     if(keys.length&&fail===keys.length)throw new Error('a térkép adatai nem tölthetők le');
-    const cands=all.map(c=>{const tk=nameTokens(c.name);return Object.assign({tk:tk,key:tk.join(' ')},c)});
+    const ov=await ovP;
+    const cands=all.map(c=>{const tk=nameTokens(c.name);return Object.assign({tk:tk,key:tk.join(' '),src:'map'},c)});
+    (ov||[]).forEach(c=>{const tk=nameTokens(c.alias||c.name);cands.push(Object.assign({},c,{tk:tk,key:nameTokens(c.name).join(' ')}))});
     const missing=[];
     todo.forEach(i=>{
       const s=st[i],tk=nameTokens(s.n);let best=null,bs=-1;
-      cands.forEach(c=>{const d=hav([s.lat,s.lon],[c.lat,c.lon]);if(d>4500)return;const sim=nameSim(tk,c.tk);if(sim<0.6)return;const sc=sim-d/15000;if(sc>bs){bs=sc;best=c}});
+      cands.forEach(c=>{const d=hav([s.lat,s.lon],[c.lat,c.lon]);if(d>4500)return;const sim=nameSim(tk,c.tk);if(sim<0.65)return;const sc=sim-d/15000+(c.src==='map'?0.02:0);if(sc>bs){bs=sc;best=c}});
       if(!best){s.miss=1;missing.push(i);return}
       const grp=[];cands.forEach(c=>{if(c.key===best.key&&hav([best.lat,best.lon],[c.lat,c.lon])<350&&!grp.some(g=>hav([g.lat,g.lon],[c.lat,c.lon])<8))grp.push(c)});
       s.lat=+(grp.reduce((a,g)=>a+g.lat,0)/grp.length).toFixed(6);s.lon=+(grp.reduce((a,g)=>a+g.lon,0)/grp.length).toFixed(6);
       if(grp.length>1)s.alt=grp.map(g=>[+g.lat.toFixed(6),+g.lon.toFixed(6)]);else delete s.alt;
-      s.mapName=best.name;s.v=2;delete s.miss;
+      s.mapName=best.name;s.v=2;delete s.miss;s.both=cands.some(c=>c.src!==best.src&&hav([c.lat,c.lon],[best.lat,best.lon])<60&&nameSim(tk,c.tk)>=0.65)?1:0;
     });
     if(todo.length&&missing.length===todo.length)throw new Error('egyetlen megállót sem találtam a térképen');
-    R.mt=2;R.refined=1;R.est=missing.length?1:0;R.missing=missing.length;
+    R.mt=3;R.refined=1;R.est=missing.length?1:0;R.missing=missing.length;
     toast('Útvonal megrajzolása az utakon…',60000);
     try{await fetchGeom(R)}catch(e){delete R.geom;toast('Az útvonalvonal nem rajzolható meg: '+e.message,5000)}
     RAW=R;saveRaw();redraw();fitRoute();
     if(missing.length)setTimeout(askMissing,600);
-    else toast('Mind a '+st.length+' megálló a térkép buszikonjaira igazítva',5000);
+    else toast('Mind a '+st.length+' megálló a térkép buszikonjaira igazítva'+(ov?'':' (2. forrás nem volt elérhető)'),5000);
   }catch(e){toast('Nem sikerült: '+(e&&e.message?e.message:e)+' (internet kell)',6000)}
   finally{busy=false;if(cur)render()}
 }
@@ -1092,7 +1129,7 @@ function openEdit(){
 /* ============ wiring ============ */
 $('#btnMenu').onclick=openMenu;
 $('#estX').onclick=()=>{settings.hideBanner=true;persist();$('#est').classList.remove('on')};
-$('#estGo').onclick=()=>{if(RAW.mt===2&&RAW.stops.some(s=>s.miss))askMissing();else matchFromMap(false)};
+$('#estGo').onclick=()=>{if(RAW.mt===3&&RAW.stops.some(s=>s.miss))askMissing();else matchFromMap(false)};
 document.documentElement.dataset.theme=settings.theme==='dark'?'dark':'light';syncFollowUI();
 const start=store.current&&getRaw(store.current)?store.current:BUILTIN[0].id;
 loadRoute(start);loadStyles();
