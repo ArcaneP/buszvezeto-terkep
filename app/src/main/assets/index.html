@@ -42,6 +42,21 @@ body.demo #rbtns,body.demo #btnRecenter{bottom:calc(172px + env(safe-area-inset-
 .rb.on{background:var(--acc);color:#fff}
 #btnRecenter{position:absolute;left:10px;bottom:calc(112px + env(safe-area-inset-bottom));z-index:10;display:none;align-items:center;gap:8px;border:0;background:var(--panel);box-shadow:var(--shadow);border-radius:999px;padding:14px 20px;font-weight:700;font-size:17px}
 #btnRecenter.on{display:flex}
+#spd{position:absolute;left:10px;bottom:calc(112px + env(safe-area-inset-bottom));z-index:10;width:60px;height:60px;border-radius:50%;background:var(--panel);box-shadow:var(--shadow);display:none;flex-direction:column;align-items:center;justify-content:center;line-height:1}
+#spd b{font-size:22px;font-variant-numeric:tabular-nums}#spd small{font-size:10px;color:var(--mut);margin-top:2px}
+body.drive #spd.on{display:flex}
+body.drive #btnRecenter{bottom:calc(184px + env(safe-area-inset-bottom))}
+body.demo.drive #btnRecenter{bottom:calc(244px + env(safe-area-inset-bottom))}
+body.demo #spd{bottom:calc(172px + env(safe-area-inset-bottom))}
+#cmp{transition:transform .15s}
+#prev{position:absolute;left:0;right:0;bottom:0;z-index:12;background:var(--panel);border-radius:24px 24px 0 0;box-shadow:0 -3px 14px rgba(0,0,0,.5);padding:16px 16px calc(16px + env(safe-area-inset-bottom))}
+#prev .pt{display:flex;align-items:baseline;gap:10px}#prev .pt b{font-size:34px;font-weight:800}#prev .pt span{font-size:17px;color:var(--mut)}
+#prev .ps{color:var(--mut);margin:4px 0 14px;font-size:15px}
+#prev .pb{display:flex;gap:8px}#prev button{border:0;border-radius:999px;padding:14px 18px;font-weight:800;font-size:17px;background:var(--chip)}
+#prev #pGo{background:#1a73e8;color:#fff;flex:1}
+body.prev #bottom,body.prev #btnRecenter,body.prev #spd,body.prev .drv,body.prev #ban2{display:none!important}
+body.drive #prev{display:none}
+body.prev #rbtns{bottom:calc(230px + env(safe-area-inset-bottom))}
 /* demo bar */
 #demobar{display:none;position:absolute;left:8px;right:8px;bottom:calc(98px + env(safe-area-inset-bottom));z-index:11;background:var(--panel);box-shadow:var(--shadow);border-radius:16px;padding:8px 10px;align-items:center;gap:8px;font-size:14px}
 #demobar.on{display:flex}#demobar input[type=range]{flex:1;min-width:0}
@@ -94,7 +109,7 @@ body.demo #rbtns,body.demo #btnRecenter{bottom:calc(172px + env(safe-area-inset-
 #toast.on{display:block}
 </style>
 </head>
-<body>
+<body class="prev">
 <div id="app">
   <div id="map"></div>
   <div id="top">
@@ -104,15 +119,17 @@ body.demo #rbtns,body.demo #btnRecenter{bottom:calc(172px + env(safe-area-inset-
   </div>
   <div id="rbtns">
     <button class="rb" id="btnGps" title="GPS" style="display:none">📍</button>
-    <button class="rb" id="btnTilt" title="3D / északi irány">🧭</button>
+    <button class="rb drv" id="btnTilt" title="Haladási irány / észak felül"><svg id="cmp" viewBox="0 0 24 24" width="30" height="30"><path d="M12 2 L17.5 14 L12 11.5 L6.5 14 Z" fill="#e53935"/><path d="M12 22 L6.5 14 L12 11.5 L17.5 14 Z" fill="#9aa7b4"/></svg></button>
     <button class="rb" id="btnFit" title="Teljes útvonal">🗺️</button>
   </div>
   <button id="btnRecenter">➤ Középre</button>
+  <div id="spd"><b>--</b><small>km/h</small></div>
+  <div id="prev"><div class="pt"><b id="pT"></b><span id="pK"></span></div><div class="ps" id="pS"></div><div class="pb"><button id="pGo">▶ Indítás</button><button id="pList">Megállók</button><button id="pDemo">Demó</button></div></div>
   <div id="demobar"><button id="dbPlay">⏸</button><input type="range" id="dbSlider" step="0.1"><span id="dbTime">06:40</span><select id="dbSpeed"><option value="1">×1</option><option value="10">×10</option><option value="30">×30</option><option value="60" selected>×60</option><option value="120">×120</option><option value="300">×300</option></select><button id="dbX">✕</button></div>
   <div id="bottom">
     <button id="btnMenu" aria-label="Menü">⋮</button>
     <div id="binfo"></div>
-    <button id="btnList">Lista</button>
+    <button id="btnList">Kilépés</button>
   </div>
   <section id="sheet">
     <div class="shead"><b id="sheetTitle">Megállók</b><span class="sctl"><button data-c="back" aria-label="Előző">◀</button><button data-c="fwd" aria-label="Következő">▶</button><button data-c="auto" id="btnAuto" style="display:none">↺ Auto</button><button data-c="demo">▶ Demó</button><button id="sheetX" aria-label="Bezár">✕</button></span></div>
@@ -232,7 +249,7 @@ const store=Object.assign({routes:{},current:null,alarms:{},settings:{}},LS.get(
 const settings=Object.assign({theme:'dark',tilt:true,wake:true,radius:80,hideBanner:false},store.settings||{});
 function persist(){store.settings=settings;LS.set(KEY,store)}
 let RAW=null,cur=null,lastModel=null,lastNext=-2,busy=false;
-const S={manual:null,edit:false,follow:true};
+const S={manual:null,edit:false,follow:false,mode:'prev'};
 const G={id:null,on:false,last:null,onRoute:false,cur:null,minD:1e12,dRoute:null,err:null};
 const DEMO={on:false,t:0,speed:60,paused:false,ts:0,head:0};
 const TEST={now:null};
@@ -319,7 +336,11 @@ map.on('click',e=>{
   const f=map.queryRenderedFeatures([[e.point.x-16,e.point.y-16],[e.point.x+16,e.point.y+16]],{layers:['stops-circle']});
   if(f.length)openStopPopup(+f[0].properties.i);
 });
+let wantFlat=false;
 map.on('movestart',e=>{if(e.originalEvent&&S.follow){S.follow=false;syncFollowUI()}});
+map.on('dragstart',()=>{if(S.mode==='drive')wantFlat=true});
+map.on('moveend',e=>{if(wantFlat){wantFlat=false;if(map.getPitch()>1)map.easeTo({pitch:0,duration:450})}});
+map.on('rotate',()=>{const c=$('#cmp');if(c)c.style.transform='rotate('+(-map.getBearing())+'deg)'});
 function syncFollowUI(){$('#btnRecenter').classList.toggle('on',!S.follow);$('#btnTilt').classList.toggle('on',!!settings.tilt)}
 
 function openStopPopup(i){
@@ -365,7 +386,7 @@ function fitRoute(){
   map.setPadding({top:0,bottom:0,left:0,right:0});
   const b=new maplibregl.LngLatBounds();cur.stops.forEach(s=>b.extend([s.lon,s.lat]));
   const h=window.innerHeight;
-  map.fitBounds(b,{padding:{top:Math.round(h*0.25),bottom:Math.round(h*0.2),left:30,right:30},pitch:0,bearing:0,duration:700});
+  map.fitBounds(b,{padding:{top:Math.round(h*0.2),bottom:Math.round(h*(S.mode==='prev'?0.34:0.2)),left:30,right:30},pitch:0,bearing:0,duration:700});
 }
 function ensureMe(){
   if(meMk)return;
@@ -380,7 +401,7 @@ function updateMe(P,head){
 function removeMe(){if(meMk){meMk.remove();meMk=null}}
 /* Google-szerű vezetési nézet: a busz alul, a térkép forog és dől */
 function followCam(P,head,speed,instant){
-  if(!S.follow||!mapReady)return;
+  if(!S.follow||!mapReady||S.mode!=='drive')return;
   if(head!=null&&!isNaN(head))camHead=(camHead+angDiff(camHead,head)*0.6+360)%360;
   const kmh=(speed||0)*3.6;
   const zoom=kmh<12?17.3:kmh<35?16.7:kmh<65?15.9:15.3;
@@ -393,7 +414,7 @@ function curPos(){
   if(G.last&&Date.now()-G.last.t<30000)return{P:G.last.P,head:meHead,speed:G.last.speed};
   return null;
 }
-$('#btnRecenter').onclick=()=>{S.follow=true;syncFollowUI();const p=curPos();if(p)followCam(p.P,p.head,p.speed);else fitRoute()};
+$('#btnRecenter').onclick=()=>{S.follow=true;wantFlat=false;syncFollowUI();const p=curPos();if(p)followCam(p.P,p.head,p.speed);else fitRoute()};
 $('#btnFit').onclick=()=>{S.follow=false;syncFollowUI();fitRoute()};
 $('#btnTilt').onclick=()=>{settings.tilt=!settings.tilt;persist();syncFollowUI();const p=curPos();if(S.follow&&p)followCam(p.P,p.head,p.speed);else map.easeTo({pitch:settings.tilt&&!S.follow?map.getPitch():0,bearing:settings.tilt?map.getBearing():0,duration:500})};
 $('#btnGps').onclick=()=>startGPS();
@@ -417,7 +438,23 @@ $('#list').addEventListener('click',e=>{
 });
 function openSheet(){$('#sheet').classList.add('open');lastNext=-2;render()}
 function closeSheet(){$('#sheet').classList.remove('open')}
-$('#btnList').onclick=()=>$('#sheet').classList.contains('open')?closeSheet():openSheet();
+$('#binfo').onclick=()=>$('#sheet').classList.contains('open')?closeSheet():openSheet();
+$('#btnList').onclick=()=>exitDrive();
+$('#pGo').onclick=()=>enterDrive();
+$('#pList').onclick=()=>openSheet();
+$('#pDemo').onclick=()=>startDemo();
+function setMode(m){S.mode=m;document.body.classList.toggle('prev',m==='prev');document.body.classList.toggle('drive',m==='drive')}
+function enterDrive(){
+  setMode('drive');S.follow=true;wantFlat=false;closeSheet();syncFollowUI();
+  const p=curPos();
+  if(p)followCam(p.P,p.head,p.speed,true);
+  else if(mapReady){const m=lastModel,i=clamp(m?m.next:0,0,cur.stops.length-1),s=cur.stops[i];S.follow=false;syncFollowUI();map.easeTo({center:[s.lon,s.lat],zoom:15.5,pitch:0,bearing:0,duration:700,padding:{top:0,bottom:0,left:0,right:0}});toast('Nincs GPS-jel – a menetrend szerint követem a megállókat',4000)}
+  render();
+}
+function exitDrive(){
+  if(DEMO.on)stopDemo();
+  setMode('prev');S.follow=false;syncFollowUI();closeSheet();fitRoute();render();
+}
 $('#sheetX').onclick=closeSheet;
 $('#sheet').addEventListener('click',e=>{
   const b=e.target.closest('[data-c]');if(!b||!lastModel)return;const a=b.dataset.c,m=lastModel;
@@ -538,7 +575,17 @@ function render(){
   const m=model();lastModel=m;
   renderTop(m);renderBottom(m);renderList(m);renderMap(m);
 }
+function renderPrev(){
+  const st=cur.stops,N=st.length,dur=st[N-1].a-st[0].d,tot=cur.tripKm[N-1]||0;
+  $('#pT').textContent=fmtMin(dur);$('#pK').textContent=fmtKm(tot);
+  $('#pS').textContent='Indulás '+hhmm(st[0].d)+' · érkezés '+hhmm(st[N-1].a)+' · '+N+' megálló'+(cur.legs.length>1?' · '+cur.legs.length+' busz':'');
+  $('#ban1').innerHTML='<div class="t"><small>Útvonal</small><b>'+esc(RAW.name)+'</b></div>';
+  $('#est').classList.toggle('on',!!RAW.est&&!RAW.refined&&!settings.hideBanner);
+  $('#btnGps').style.display=G.on?'none':'flex';
+  document.body.classList.toggle('demo',DEMO.on);
+}
 function renderTop(m){
+  if(S.mode==='prev'){renderPrev();return}
   const st=cur.stops,N=st.length;
   let big,sub='',lbl,name,right='',then='';
   if(m.fin){
@@ -565,6 +612,10 @@ function renderTop(m){
 }
 function renderBottom(m){
   const st=cur.stops,N=st.length;
+  let kmh=null;
+  if(m.src==='demo'&&!m.fin&&m.c>=0){const a=st[m.c],b=st[m.next];kmh=(cur.segLen[m.c]/1000)/(Math.max(b.a-a.d,0.5)/60)}
+  else if(G.last&&Date.now()-G.last.t<30000&&G.last.speed!=null)kmh=G.last.speed*3.6;
+  const sp=$('#spd');sp.classList.toggle('on',kmh!=null);if(kmh!=null)sp.firstChild.textContent=Math.round(Math.min(kmh,199));
   let cls='pill',txt;
   if(m.src==='gps'){cls+=' gps';txt='GPS'}
   else if(m.src==='demo'){cls+=' demo';txt='DEMÓ'}
@@ -600,7 +651,7 @@ function startDemo(){
   DEMO.on=true;DEMO.paused=false;DEMO.ts=performance.now();
   const st=cur.stops;DEMO.t=st[0].d-2;
   const sl=$('#dbSlider');sl.min=st[0].d-5;sl.max=st[st.length-1].a+2;sl.value=DEMO.t;
-  $('#demobar').classList.add('on');$('#dbPlay').textContent='⏸';S.manual=null;S.follow=true;syncFollowUI();
+  $('#demobar').classList.add('on');$('#dbPlay').textContent='⏸';S.manual=null;setMode('drive');S.follow=true;syncFollowUI();closeSheet();
   DEMO.head=cur.stops.length>1?bearing([st[0].lat,st[0].lon],[st[1].lat,st[1].lon]):0;camHead=DEMO.head;
   lastNext=-2;lblKey='';render();
   const p=curPos();if(p&&mapReady)followCam(p.P,DEMO.head,10,true);
@@ -628,9 +679,9 @@ function loadRoute(id){
   const raw=getRaw(id)||BUILTIN[0];
   RAW=JSON.parse(JSON.stringify(raw));store.current=RAW.id;persist();
   cur=prep(RAW);S.manual=null;S.edit=false;G.cur=null;G.minD=1e12;G.onRoute=false;
-  buildList();drawRoute();render();
+  buildList();drawRoute();if(DEMO.on)stopDemo();setMode('prev');S.follow=false;render();
   if(G.last)trackProgress(G.last.P,G.last.acc);
-  const p=curPos();if(p&&S.follow)followCam(p.P,p.head,p.speed,true);else fitRoute();
+  fitRoute();
 }
 function redraw(){cur=prep(RAW);buildList();drawRoute();render()}
 
