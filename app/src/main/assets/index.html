@@ -71,8 +71,11 @@ body.prev #rbtns{bottom:calc(230px + env(safe-area-inset-bottom))}
 .pill.gps{background:#16a05a;color:#fff}.pill.demo{background:#e58a00;color:#fff}.pill.manual{background:#8e44ad;color:#fff}.pill.bad{background:#d93a30;color:#fff}
 #btnList{flex:0 0 auto;border:0;background:#d93a30;color:#fff;font-weight:800;font-size:17px;border-radius:999px;padding:16px 22px}
 /* list sheet */
-#sheet{position:absolute;left:0;right:0;bottom:0;height:64%;z-index:30;background:var(--panel);border-radius:24px 24px 0 0;box-shadow:0 -4px 20px rgba(0,0,0,.6);display:flex;flex-direction:column;transform:translateY(105%);transition:transform .25s;padding-bottom:env(safe-area-inset-bottom)}
+#sheet{position:absolute;left:0;right:0;bottom:0;height:42%;touch-action:none;z-index:30;background:var(--panel);border-radius:24px 24px 0 0;box-shadow:0 -4px 20px rgba(0,0,0,.6);display:flex;flex-direction:column;transform:translateY(105%);transition:transform .25s;padding-bottom:env(safe-area-inset-bottom)}
 #sheet.open{transform:none}
+#sheet.dragging{transition:none}
+.grab{flex:0 0 auto;padding:9px 0 4px;cursor:ns-resize;touch-action:none}.grab i{display:block;width:46px;height:5px;border-radius:3px;background:var(--mut);opacity:.55;margin:0 auto}
+#list{touch-action:pan-y}
 .shead{display:flex;align-items:center;justify-content:space-between;padding:10px 14px;border-bottom:1px solid var(--line)}
 .shead .sctl{display:flex;gap:6px}.shead button{background:var(--chip);border:0;border-radius:10px;padding:8px 12px;font-weight:700;min-height:40px}
 #list{flex:1;overflow:auto;-webkit-overflow-scrolling:touch}
@@ -132,6 +135,7 @@ body.prev #rbtns{bottom:calc(230px + env(safe-area-inset-bottom))}
     <button id="btnList">Kilépés</button>
   </div>
   <section id="sheet">
+    <div class="grab" title="Húzd le/fel"><i></i></div>
     <div class="shead"><b id="sheetTitle">Megállók</b><span class="sctl"><button data-c="back" aria-label="Előző">◀</button><button data-c="fwd" aria-label="Következő">▶</button><button data-c="auto" id="btnAuto" style="display:none">↺ Auto</button><button data-c="demo">▶ Demó</button><button id="sheetX" aria-label="Bezár">✕</button></span></div>
     <div id="list"></div>
   </section>
@@ -480,6 +484,19 @@ $('#list').addEventListener('click',e=>{
   if(mapReady)map.easeTo({center:[s.lon,s.lat],zoom:16.5,pitch:0,bearing:0,duration:700,padding:{top:0,bottom:0,left:0,right:0}});
   openStopPopup(+r.dataset.i);
 });
+(function(){
+  const sh=$('#sheet');let dr=null;
+  const apply=()=>{sh.style.height=Math.round(clamp(settings.sheetH||0.42,0.2,0.9)*window.innerHeight)+'px'};
+  apply();window.addEventListener('resize',apply);
+  sh.addEventListener('pointerdown',e=>{
+    if(!e.target.closest('.grab,.shead')||e.target.closest('button'))return;
+    dr={y:e.clientY,h:sh.offsetHeight,id:e.pointerId};sh.classList.add('dragging');try{sh.setPointerCapture(e.pointerId)}catch(x){}
+  });
+  sh.addEventListener('pointermove',e=>{if(!dr)return;sh.style.height=clamp(dr.h-(e.clientY-dr.y),70,window.innerHeight*0.9)+'px'});
+  const end=()=>{if(!dr)return;dr=null;sh.classList.remove('dragging');const h=sh.offsetHeight;
+    if(h<140){closeSheet();setTimeout(apply,260)}else{settings.sheetH=h/window.innerHeight;persist()}};
+  sh.addEventListener('pointerup',end);sh.addEventListener('pointercancel',end);
+})();
 function openSheet(){$('#sheet').classList.add('open');lastNext=-2;render()}
 function closeSheet(){$('#sheet').classList.remove('open')}
 $('#binfo').onclick=()=>$('#sheet').classList.contains('open')?closeSheet():openSheet();
@@ -756,6 +773,7 @@ function loadRoute(id){
   buildList();drawRoute();if(DEMO.on)stopDemo();setMode('prev');S.follow=false;render();
   if(G.last)trackProgress(G.last.P,G.last.acc);
   fitRoute();
+  if(RAW.est&&!RAW.refined&&navigator.onLine!==false)setTimeout(()=>{if(!RAW.refined)refine(true)},1500);
 }
 function redraw(){cur=prep(RAW);buildList();drawRoute();render()}
 
@@ -775,9 +793,9 @@ function matchStops(st,els){
   st.forEach((s,i)=>{
     const tk=nameTokens(s.n);let best=null,bs=-1;
     for(const c of cands){
-      const d=hav([s.lat,s.lon],[c.lat,c.lon]);if(d>2500)continue;
+      const d=hav([s.lat,s.lon],[c.lat,c.lon]);if(d>6000)continue;
       let sim=0;for(const nt of c.names)sim=Math.max(sim,jacc(tk,nt));
-      if(sim<0.5)continue;const sc=sim-d/10000;if(sc>bs){bs=sc;best=c}
+      if(sim<0.5)continue;const sc=sim-d/20000;if(sc>bs){bs=sc;best=c}
     }
     res[i]=best;
   });
@@ -804,7 +822,7 @@ async function refine(withStops){
     if(withStops){
       toast('OSM buszmegállók letöltése…',60000);
       const lats=st.map(s=>s.lat),lons=st.map(s=>s.lon);
-      const bb=[Math.min.apply(0,lats)-0.04,Math.min.apply(0,lons)-0.06,Math.max.apply(0,lats)+0.04,Math.max.apply(0,lons)+0.06].map(x=>+x.toFixed(4));
+      const bb=[Math.min.apply(0,lats)-0.06,Math.min.apply(0,lons)-0.09,Math.max.apply(0,lats)+0.06,Math.max.apply(0,lons)+0.09].map(x=>+x.toFixed(4));
       const els=await overpass(bb);
       const mt=matchStops(st,els);
       const dl=[],dn=[];let n=0;
