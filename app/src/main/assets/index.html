@@ -68,11 +68,15 @@ body.prev #rbtns{bottom:calc(230px + env(safe-area-inset-bottom))}
 #pickbar form{display:flex;gap:6px}
 #pickbar input{flex:1;min-width:0;font:inherit;font-size:17px;padding:11px 12px;border-radius:12px;border:1px solid var(--line);background:var(--chip);color:var(--ink)}
 #pickbar #pkG{background:#fff;color:#1a73e8;font-family:Arial,sans-serif}
+#pickbar .steps>div{display:flex;align-items:center;gap:8px;margin:4px 0}#pickbar .steps>div.pt{display:block}#pickbar .steps>div:not(.pt)>b{color:#ffb300;font-size:18px;width:18px}#pickbar .steps .pt b{color:var(--ink)}
+#pickbar .big{flex:1;padding:14px!important;font-size:16px!important;border-radius:14px!important;background:#1a73e8;color:#fff}#pickbar .big.g{background:#fff;color:#1a73e8}
+#pickbar .steps .pt{margin:0 0 6px 26px}
 #pickbar button{border:0;border-radius:12px;padding:0 14px;font-weight:800;background:var(--acc);color:#fff;font-size:17px}#pickbar #pkX{background:var(--chip);color:var(--ink)}
 #pkRes{max-height:44vh;overflow:auto;margin-top:6px}
 #pkRes .pr{display:flex;align-items:center;gap:8px;padding:10px 6px;border-top:1px solid var(--line)}
 #pkRes .pr .rn{flex:1;min-width:0;cursor:pointer}#pkRes .pr .rn b{display:block}#pkRes .pr .rn small{color:var(--mut);font-size:12.5px}
 #pkRes .pr button{padding:9px 12px;font-size:14px}
+#pkUse{background:#16a05a!important;padding:14px 18px!important;font-size:17px!important}
 .pkpin{font-size:34px;line-height:1;filter:drop-shadow(0 2px 3px rgba(0,0,0,.6))}
 /* demo bar */
 #demobar{display:none;position:absolute;left:8px;right:8px;bottom:calc(98px + env(safe-area-inset-bottom));z-index:11;background:var(--panel);box-shadow:var(--shadow);border-radius:16px;padding:8px 10px;align-items:center;gap:8px;font-size:14px}
@@ -160,8 +164,12 @@ body.prev #rbtns{bottom:calc(230px + env(safe-area-inset-bottom))}
 </div>
 <div id="modal"></div>
 <div id="toast"></div>
-<div id="pickbar"><div class="pt">Kijelölés: <b id="pkName"></b> – keress rá (vagy a <b>G</b> gombbal a Google Térképen, és illeszd be ide a megosztott linket), aztán bökj a buszikonra</div>
-<form id="pkForm"><input id="pkQ" type="search" placeholder="Cím, megálló vagy Google Térkép link…" autocomplete="off"><button type="submit">🔍</button><button type="button" id="pkG" title="Keresés a Google Térképen">G</button><button type="button" id="pkX">✕</button></form>
+<div id="pickbar"><div class="pt" style="display:flex;justify-content:space-between;gap:8px"><span>Megálló: <b id="pkName"></b></span><button type="button" id="pkX" style="background:var(--chip);color:var(--ink);border:0;border-radius:10px;padding:4px 10px">✕</button></div>
+<div class="steps"><div><b>1.</b> <button type="button" id="pkG" class="big g">G  Megkeresem a Google Térképen</button></div>
+<div class="pt">Ott: válaszd ki a megállót → <b>Megosztás</b> → <b>Link másolása</b>, majd gyere vissza ide.</div>
+<div><b>2.</b> <button type="button" id="pkP" class="big">📋  Link beillesztése</button></div>
+<div class="pt">Ha visszajöttél, magától is beillesztem. A helyet a linkből én állítom be – nem kell semmire bökni.</div></div>
+<form id="pkForm"><input id="pkQ" type="search" placeholder="…vagy írd/illeszd be ide (cím, link, koordináta)" autocomplete="off"><button type="submit">🔍</button></form>
 <div id="pkRes"></div></div>
 <div id="apr"></div>
 
@@ -274,7 +282,7 @@ function toast(msg,ms){const t=$('#toast');t.textContent=msg;t.classList.add('on
 const KEY='buszkovet.v1';
 const BUILTIN=[{"id":"salgotarjan-bujak","name":"Salgótarján → Buják","desc":"menetrendek.hu · átszállás Jobbágyiban (3261/1)","est":1,"legs":[{"name":"1. szakasz","info":"Salgótarján → Jobbágyi"},{"name":"3261/1","info":"VOLÁN · iskolai előadási napokon"}],"stops":[{"n":"Salgótarján autóbusz-állomás","arr":"06:25","lat":48.08794,"lon":19.78327,"leg":0,"dep":"06:40","km":37.2},{"n":"Salgótarján Eperjestelep","arr":"06:42","lat":48.08302,"lon":19.77497,"leg":0,"km":38.8,"bo":1},{"n":"Salgótarján baglyasaljai felüljáró","arr":"06:44","lat":48.07381,"lon":19.76732,"leg":0,"km":39.9,"bo":1},{"n":"Salgótarján (Zagyvapálfalva), felüljáró","arr":"06:46","lat":48.06439,"lon":19.7654,"leg":0,"km":41.2,"bo":1},{"n":"Salgótarján szécsényi útelágazás","arr":"06:47","lat":48.05797,"lon":19.76413,"leg":0,"km":41.9,"bo":1},{"n":"Vizslás Újlak","arr":"06:52","lat":48.02906,"lon":19.78167,"leg":0,"km":46.2,"bo":1},{"n":"Bátonyterenye (Kisterenye), Bányatelep","arr":"06:55","lat":48.0145,"lon":19.79826,"leg":0,"km":48.5,"bo":1},{"n":"Bátonyterenye (Kisterenye), ózdi útelágazás","arr":"06:57","lat":48.00379,"lon":19.80145,"leg":0,"km":49.8,"bo":1},{"n":"Bátonyterenye ipari park","arr":"06:59","lat":47.99073,"lon":19.79539,"leg":0,"km":51.6,"bo":1},{"n":"Bátonyterenye Sulyom-hegy","arr":"07:01","lat":47.9766,"lon":19.78774,"leg":0,"km":53.4,"bo":1},{"n":"Mátraverebély szentkúti elágazás","arr":"07:04","lat":47.97275,"lon":19.7603,"leg":0,"km":55.7},{"n":"Tar Sámsonházai elágazás","arr":"07:08","lat":47.96204,"lon":19.7268,"leg":0,"km":58.9},{"n":"Mátraszőlős faluszéle","arr":"07:12","lat":47.94491,"lon":19.68915,"leg":0,"km":62.8},{"n":"Pásztó bejárati út","arr":"07:16","lat":47.92607,"lon":19.67224,"leg":0,"km":65.5},{"n":"Szurdokpüspöki 21-es úti elágazás","arr":"07:25","lat":47.8582,"lon":19.66522,"leg":0,"km":74.0},{"n":"Jobbágyi galgagutai elágazás","arr":"07:28","lat":47.83871,"lon":19.67161,"leg":0,"dep":"07:35","km":76.4,"tr":1,"km2":11.8},{"n":"Jobbágyi Apponyi út 85.","arr":"07:36","lat":47.83957,"lon":19.66746,"leg":1,"km":12.1},{"n":"Jobbágyi Apponyi út 16.","arr":"07:37","lat":47.84042,"lon":19.66012,"leg":1,"km":12.8},{"n":"Szarvasgede Kossuth út 46.","arr":"07:40","lat":47.83571,"lon":19.63619,"leg":1,"km":15.1},{"n":"Szarvasgede apci elágazás","arr":"07:41","lat":47.83036,"lon":19.62981,"leg":1,"km":15.9},{"n":"Szarvasgede Kossuth út 46.","arr":"07:42","lat":47.83571,"lon":19.63619,"leg":1,"km":16.7},{"n":"Csécse autóbusz-váróterem","arr":"07:48","lat":47.87425,"lon":19.61896,"leg":1,"km":21.9},{"n":"Szarvasgede Kossuth út 46.","arr":"07:54","lat":47.83571,"lon":19.63619,"leg":1,"km":27.1},{"n":"Szarvasgede apci elágazás","arr":"07:55","lat":47.83036,"lon":19.62981,"leg":1,"km":27.9},{"n":"Palotás Szabadság út 120.","arr":"08:00","lat":47.81473,"lon":19.60046,"leg":1,"km":31.2},{"n":"Palotás Szabadság út 103.","arr":"08:01","lat":47.81173,"lon":19.59982,"leg":1,"km":31.7},{"n":"Palotás Templom tér","arr":"08:02","lat":47.80959,"lon":19.59248,"leg":1,"dep":"08:03","km":32.3},{"n":"Kisbágyon autóbusz-váróterem","arr":"08:09","lat":47.83357,"lon":19.58515,"leg":1,"km":35.6},{"n":"Kisbágyon bujáki elágazás","arr":"08:10","lat":47.83571,"lon":19.58419,"leg":1,"km":35.9},{"n":"Buják Hényelpuszta","arr":"08:14","lat":47.86141,"lon":19.57589,"leg":1,"km":39.3},{"n":"Buják Újkúti bejárati út","arr":"08:16","lat":47.87169,"lon":19.566,"leg":1,"km":41.0},{"n":"Buják fűrészüzem","arr":"08:18","lat":47.88025,"lon":19.55898,"leg":1,"km":42.5},{"n":"Buják újtelep","arr":"08:19","lat":47.88496,"lon":19.55516,"leg":1,"km":43.1},{"n":"Buják Cserhátgyöngye","arr":"08:20","lat":47.8886,"lon":19.55165,"leg":1}]}];
 const store=Object.assign({routes:{},current:null,alarms:{},settings:{}},LS.get(KEY,{})||{});
-const settings=Object.assign({theme:'dark',rot:false,approach:300,near:false,wake:true,radius:80,hideBanner:false},store.settings||{});
+const settings=Object.assign({theme:'dark',rot:false,approach:300,nextLine:true,near:false,wake:true,radius:80,hideBanner:false},store.settings||{});
 if(!settings.nearV2){settings.near=false;settings.nearV2=1}
 function persist(){store.settings=settings;LS.set(KEY,store)}
 let RAW=null,cur=null,lastModel=null,lastNext=-2,busy=false;
@@ -416,7 +424,7 @@ map.on('movestart',e=>{if(e.originalEvent&&S.follow){S.follow=false;syncFollowUI
 map.on('dragstart',()=>{if(S.mode==='drive')wantFlat=true});
 map.on('moveend',e=>{if(wantFlat){wantFlat=false;if(map.getPitch()>1)map.easeTo({pitch:0,duration:450})}});
 map.on('rotate',()=>{const c=$('#cmp');if(c)c.style.transform='rotate('+(-map.getBearing())+'deg)'});
-function syncNearBtn(){const b=$('#btnNear');b.classList.toggle('on',!!settings.near);b.style.background=settings.near?'#4a3a00':''}
+function syncNearBtn(){const b=$('#btnNear'),dr=S.mode==='drive',on=dr?settings.nextLine:settings.near;b.classList.toggle('on',!!on);b.style.background=on?(dr?'#5a4b00':'#4a3a00'):'';b.title=dr?'Sárga vonal a következő megállóig':'Teszt: út a legközelebbi megállóhoz'}
 function syncFollowUI(){syncNearBtn();$('#btnRecenter').classList.toggle('on',!S.follow);$('#btnTilt').classList.toggle('on',!!settings.rot)}
 
 function openStopPopup(i){
@@ -487,7 +495,7 @@ function nextLine(P){
   const src=mapReady&&map.getSource('near'),m=lastModel;
   setNearStyle(true);if(nearMk){nearMk.remove();nearMk=null}
   const set=co=>{nearData={type:'FeatureCollection',features:co?[{type:'Feature',properties:{},geometry:{type:'LineString',coordinates:co}}]:[]};if(src)src.setData(nearData)};
-  if(!P||!m||m.fin||!cur){set(null);return}
+  if(!P||!m||m.fin||!cur||!settings.nextLine){set(null);return}
   const s=cur.stops[m.next];if(!s||s.miss||s.pend){set(null);return}
   const tgt=s.alt?s.alt.reduce((a,q)=>hav(P,q)<hav(P,a)?q:a,s.alt[0]):[s.lat,s.lon];
   // a buszút mentén: a saját útvonalvonalból vágom ki a darabot a következő megállóig
@@ -553,7 +561,12 @@ $('#btnFit').onclick=()=>{
 };
 $('#btnTilt').onclick=()=>{settings.rot=!settings.rot;persist();syncFollowUI();const p=curPos();if(S.follow&&p)followCam(p.P,p.head,p.speed);else map.easeTo({pitch:settings.rot&&!S.follow?map.getPitch():0,bearing:settings.rot?map.getBearing():0,duration:500})};
 $('#btnGps').onclick=()=>startGPS();
-$('#btnNear').onclick=()=>{settings.near=!settings.near;persist();syncNearBtn();NR.P=null;const p=curPos();updateNear(settings.near&&p?p.P:null);toast(settings.near?'Teszt: út a legközelebbi megállóhoz – BE':'Teszt vonal – KI',2000)};
+$('#btnNear').onclick=()=>{
+  const dr=S.mode==='drive';
+  if(dr)settings.nextLine=!settings.nextLine;else settings.near=!settings.near;
+  persist();syncNearBtn();NR.P=null;const p=curPos();updateNear(p?p.P:null);
+  toast(dr?(settings.nextLine?'Sárga vonal a következő megállóig – BE':'Sárga vonal – KI'):(settings.near?'Út a legközelebbi megállóhoz – BE':'Legközelebbi megálló vonal – KI'),2000);
+};
 
 /* ============ list ============ */
 function buildList(){
@@ -592,7 +605,7 @@ $('#btnList').onclick=()=>exitDrive();
 $('#pGo').onclick=()=>enterDrive();
 $('#pList').onclick=()=>openSheet();
 $('#pDemo').onclick=()=>startDemo();
-function setMode(m){S.mode=m;document.body.classList.toggle('prev',m==='prev');document.body.classList.toggle('drive',m==='drive')}
+function setMode(m){S.mode=m;document.body.classList.toggle('prev',m==='prev');document.body.classList.toggle('drive',m==='drive');try{syncNearBtn()}catch(e){}}
 function enterDrive(){
   NR.P=null;NR.key='';setTimeout(()=>{const p=curPos();if(p)updateNear(p.P)},50);
   startCompass();setMode('drive');S.follow=true;wantFlat=false;closeSheet();syncFollowUI();
@@ -1077,7 +1090,9 @@ async function matchFromMap(){
     try{const R=runRaw();delete R.geom;await fetchGeom(R);GEOM=R.geom;R.stops.forEach((s,i)=>{if(!LIVE[i])PH[i]=[s.lat,s.lon]})}catch(e){toast('Az útvonalvonal nem rajzolható meg: '+e.message,5000)}
     redraw();fitRoute();
     const nm=st.length-Object.keys(LIVE).length;
-    if(nm)setTimeout(askMissing,600);
+    let pend=null;try{pend=JSON.parse(localStorage.getItem('bk.pick')||'null')}catch(e){}
+    if(S.pick!=null||pend){if(S.pick==null&&pend&&pend.r===RAW.id&&RAW.stops[pend.i])startPick(pend.i)}
+    else if(nm)setTimeout(askMissing,600);
     else toast('Mind a '+st.length+' megálló a térkép buszikonjain'+(ov?'':' (2. forrás nem volt elérhető)'),5000);
   }catch(e){toast('Nem sikerült: '+(e&&e.message?e.message:e)+' (internet kell) – újrapróbálom',6000);setTimeout(()=>{if(!MATCHED)matchFromMap()},15000)}
   finally{busy=false;if(cur)render()}
@@ -1090,6 +1105,7 @@ async function refine(withStops){
   if(busy)return;busy=true;try{toast('Útvonal tervezése…',30000);await regeom();toast('Útvonal megrajzolva',3000)}finally{busy=false}
 }
 function askMissing(){
+  if(S.pick!=null)return;
   const ms=RAW.stops.map((s,i)=>i).filter(i=>!LIVE[i]);
   if(!ms.length||!MATCHED){closeModal();return}
   modal('Ezeket nem találom a térképen',
@@ -1103,10 +1119,34 @@ function startPick(i){
   [i-1,i+1,i-2,i+2].forEach(k=>{if(LIVE[k]){b.extend([LIVE[k].P[1],LIVE[k].P[0]]);n++}});
   if(!n){const s=RAW.stops[i];b.extend([s.lon,s.lat])}
   map.fitBounds(b,{padding:80,maxZoom:15.5,pitch:0,bearing:0,duration:600});
+  try{localStorage.setItem('bk.pick',JSON.stringify({r:RAW.id,i:i}))}catch(e){}
   $('#pkName').textContent=RAW.stops[i].n;$('#pkQ').value=RAW.stops[i].n;$('#pkRes').innerHTML='';$('#pickbar').classList.add('on');
 }
-function endPick(){S.pick=null;$('#pickbar').classList.remove('on');if(pkMk){pkMk.remove();pkMk=null}}
+function endPick(){try{localStorage.removeItem('bk.pick')}catch(e){}S.pick=null;$('#pickbar').classList.remove('on');if(pkMk){pkMk.remove();pkMk=null}}
 $('#pkG').onclick=openGoogle;
+let lastClip='';
+async function applyLink(g){
+  if(S.pick==null)return;
+  let best=null,bd=40;ALLC.forEach(c=>{if(c.src!=='map')return;const d=hav([g.lat,g.lon],[c.lat,c.lon]);if(d<bd){bd=d;best=c}});
+  const nm=RAW.stops[S.pick].n;
+  if(best)await finishPick({lat:best.lat,lng:best.lon},best.name);else await finishPick({lat:g.lat,lng:g.lon},null);
+  toast('✔ „'+nm+'” beállítva a Google-link alapján'+(best?' (térképi ikon: '+best.name+')':''),5000);
+}
+function useClip(txt){
+  txt=String(txt||'').trim();if(!txt||S.pick==null)return false;
+  if(!/goo\.gl|google\.[a-z.]+\/maps|maps\.google|^-?\d{1,2}\.\d+\s*[,; ]\s*-?\d{1,3}\.\d+$/.test(txt))return false;
+  $('#pkQ').value=txt;$('#pickbar').classList.add('on');
+  toast('Google-link beillesztve – beállítom a helyet…',3000);
+  $('#pkForm').requestSubmit?$('#pkForm').requestSubmit():$('#pkForm').dispatchEvent(new Event('submit',{cancelable:true}));
+  return true;
+}
+$('#pkP').onclick=async()=>{
+  let txt='';
+  try{if(window.Native&&Native.clipboard)txt=Native.clipboard();else txt=await navigator.clipboard.readText()}catch(e){}
+  if(!useClip(txt)){if(txt){$('#pkQ').value=txt;$('#pkForm').requestSubmit()}else toast('A vágólap üres – a Google Térképen: Megosztás → Link másolása',5000)}
+};
+window.__clip=txt=>{if(S.pick!=null&&txt&&txt!==lastClip){lastClip=txt;useClip(txt)}};
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&S.pick!=null&&!(window.Native&&Native.clipboard)){try{navigator.clipboard.readText().then(t=>window.__clip(t)).catch(()=>{})}catch(e){}}});
 $('#pkX').onclick=()=>{endPick();toast('Kijelölés megszakítva',2000)};
 $('#pkForm').onsubmit=async e=>{
   e.preventDefault();const q=$('#pkQ').value.trim();if(!q)return;$('#pkQ').blur();
@@ -1138,7 +1178,7 @@ $('#pkForm').onsubmit=async e=>{
   }
   // Google Térkép link / koordináta beillesztve?
   const g=await coordsFromText(q);
-  if(g){box.innerHTML='';showPin(g.lat,g.lon,g.name||'Beillesztett hely');return}
+  if(g){box.innerHTML='';$('#pkQ').value='';await applyLink(g);return}
   await Promise.allSettled([both(q),arcgis(q).then(a=>a.forEach(add)).catch(e=>errs.push('ArcGIS: '+e.message))]);
   const used=q;
   if(hint)res.sort((a,b)=>hav(hint,[a.lat,a.lon])-hav(hint,[b.lat,b.lon]));
@@ -1159,7 +1199,7 @@ function showPin(lat,lon,name){
   if(pkMk)pkMk.remove();const el=document.createElement('div');el.className='pkpin';el.textContent='📍';
   pkMk=new maplibregl.Marker({element:el,anchor:'bottom'}).setLngLat([lon,lat]).addTo(map);
   map.flyTo({center:[lon,lat],zoom:17.5,pitch:0,bearing:0,duration:800,padding:{top:0,bottom:0,left:0,right:0}});
-  $('#pkRes').innerHTML='<div class="pr"><div class="rn"><b>📍 '+esc(name||'')+'</b><small>A 📍 jel mutatja a helyet. Bökj a térképen a buszikonra, vagy fogadd el a jelet.</small></div><button id="pkUse">Ez az</button></div>';
+  $('#pkRes').innerHTML='<div class="pr"><div class="rn"><b>📍 '+esc(name||'Megtalált hely')+'</b><small>Ott a 📍 jel a térképen. Nyomd meg a zöld gombot, vagy bökj a mellette lévő buszikonra.</small></div><button id="pkUse">✔ Ez az</button></div>';
   $('#pkUse').onclick=()=>endPickSet({lat:lat,lng:lon},null);
 }
 async function coordsFromText(s){
@@ -1186,13 +1226,15 @@ async function coordsFromText(s){
   return null;
 }
 function openGoogle(){
+  try{lastClip=(window.Native&&Native.clipboard)?Native.clipboard():''}catch(e){}
   const q=$('#pkQ').value.trim()||(RAW.stops[S.pick]||{}).n||'';
   const u='https://www.google.com/maps/search/'+encodeURIComponent(q);
   if(window.Native&&Native.openUrl)Native.openUrl(u);else window.open(u,'_blank');
-  toast('Google Térképen: Megosztás → Link másolása, majd illeszd be ide a keresőbe',8000);
+  toast('Google Térképen: válaszd ki a megállót → Megosztás → Link másolása, és gyere vissza – magától beillesztem',9000);
 }
 function endPickSet(ll,name){$('#pickbar').classList.remove('on');if(pkMk){pkMk.remove();pkMk=null}finishPick(ll,name)}
 async function finishPick(ll,name){
+  try{localStorage.removeItem('bk.pick')}catch(e){}
   const i=S.pick;S.pick=null;$('#pickbar').classList.remove('on');if(pkMk){pkMk.remove();pkMk=null}const s=RAW.stops[i];
   s.lat=+ll.lat.toFixed(6);s.lon=+ll.lng.toFixed(6);s.v=3;if(name)s.pickName=name;else delete s.pickName;
   LIVE[i]={pts:[[s.lat,s.lon]],P:[s.lat,s.lon],name:name||'(kézzel kijelölve)'};
@@ -1270,6 +1312,7 @@ function openMenu(){
    '<button data-a="export">💾 Útvonal mentése fájlba</button>'+
    '<label><input type="checkbox" id="sTheme"'+(settings.theme==='dark'?' checked':'')+'> Sötét téma</label>'+
    '<label><input type="checkbox" id="sTilt"'+(settings.rot?' checked':'')+'> Forgó térkép (3D, a haladási irányba fordul)</label>'+
+   '<label><input type="checkbox" id="sNext"'+(settings.nextLine?' checked':'')+'> Sárga vonal a következő megállóig (vezetés/demó)</label>'+
    '<label><input type="checkbox" id="sWake"'+(settings.wake?' checked':'')+'> Képernyő ébren tartása</label>'+
    '<label style="flex-wrap:wrap">Megálló-figyelmeztetés: <b id="av">'+settings.approach+'</b> m-rel előtte <input type="range" id="sApr" min="100" max="1000" step="50" value="'+settings.approach+'" style="flex:1;width:100%"></label>'+
    '<label style="flex-wrap:wrap">Megálló-érzékelés sugara: <b id="rv">'+settings.radius+'</b> m <input type="range" id="sRad" min="40" max="200" step="10" value="'+settings.radius+'" style="flex:1;width:100%"></label>'+
@@ -1279,6 +1322,7 @@ function openMenu(){
      body.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(b)menuAct(b.dataset.a)});
      $('#sTheme',body).onchange=e=>{settings.theme=e.target.checked?'dark':'light';persist();applyTheme()};
      $('#sTilt',body).onchange=e=>{settings.rot=e.target.checked;persist();syncFollowUI();const p=curPos();if(p&&S.follow)followCam(p.P,p.head,p.speed)};
+     $('#sNext',body).onchange=e=>{settings.nextLine=e.target.checked;persist();syncNearBtn();NR.P=null;const p=curPos();updateNear(p?p.P:null)};
      $('#sWake',body).onchange=e=>{settings.wake=e.target.checked;persist();setWake(e.target.checked)};
      $('#sApr',body).oninput=e=>{settings.approach=+e.target.value;$('#av',body).textContent=e.target.value;persist();render()};
      $('#sRad',body).oninput=e=>{settings.radius=+e.target.value;$('#rv',body).textContent=e.target.value;persist()};
@@ -1352,6 +1396,7 @@ $('#estGo').onclick=()=>{if(MATCHED)askMissing();else matchFromMap()};
 document.documentElement.dataset.theme=settings.theme==='dark'?'dark':'light';syncFollowUI();
 const start=store.current&&getRaw(store.current)?store.current:BUILTIN[0].id;
 loadRoute(start);loadStyles();
+try{const pk=JSON.parse(localStorage.getItem('bk.pick')||'null');if(pk&&pk.r===RAW.id&&RAW.stops[pk.i])setTimeout(()=>{if(S.pick==null)startPick(pk.i)},1200)}catch(e){}
 try{if(settings.wake&&navigator.wakeLock)setWake(true)}catch(e){}
 setTimeout(startGPS,600);
 window.BusApp={comp:()=>({COMP:COMP,started:compassStarted}),startGPS:startGPS,map:map,feed:feed,setNow:v=>{TEST.now=v;render()},model:()=>lastModel,route:()=>cur,reset:()=>{G.cur=null;G.last=null;G.onRoute=false;S.manual=null},demo:startDemo,demoT:v=>{DEMO.t=v;DEMO.seek=true;DEMO.hold=0;DEMO.paused=true;render()},state:()=>({G:G,S:S,DEMO:DEMO,ready:mapReady})};

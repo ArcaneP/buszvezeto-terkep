@@ -6,7 +6,10 @@ import android.content.pm.PackageManager;
 import android.os.Build;
 import android.os.Bundle;
 import android.view.WindowManager;
+import android.content.ClipData;
+import android.content.ClipboardManager;
 import android.content.Intent;
+import org.json.JSONObject;
 import android.net.Uri;
 import android.webkit.GeolocationPermissions;
 import android.webkit.JavascriptInterface;
@@ -83,6 +86,29 @@ public class MainActivity extends Activity {
         }
     }
 
+    private String readClip() {
+        try {
+            ClipboardManager cm = (ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
+            if (cm != null && cm.hasPrimaryClip()) {
+                ClipData cd = cm.getPrimaryClip();
+                if (cd != null && cd.getItemCount() > 0) {
+                    CharSequence c = cd.getItemAt(0).coerceToText(this);
+                    if (c != null) return c.toString();
+                }
+            }
+        } catch (Exception e) { }
+        return "";
+    }
+
+    @Override
+    public void onWindowFocusChanged(boolean hasFocus) {
+        super.onWindowFocusChanged(hasFocus);
+        // visszatéréskor (pl. a Google Térképről) átadom a vágólapot az oldalnak
+        if (hasFocus && web != null) {
+            web.evaluateJavascript("window.__clip&&window.__clip(" + JSONObject.quote(readClip()) + ")", null);
+        }
+    }
+
     @Override
     public void onBackPressed() {
         if (web != null && web.canGoBack()) web.goBack();
@@ -96,6 +122,15 @@ public class MainActivity extends Activity {
             runOnUiThread(() -> {
                 try { startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url))); } catch (Exception e) { }
             });
+        }
+
+        @JavascriptInterface
+        public String clipboard() {
+            final String[] out = {""};
+            final java.util.concurrent.CountDownLatch l = new java.util.concurrent.CountDownLatch(1);
+            runOnUiThread(() -> { out[0] = readClip(); l.countDown(); });
+            try { l.await(2, java.util.concurrent.TimeUnit.SECONDS); } catch (InterruptedException e) { }
+            return out[0];
         }
 
         @JavascriptInterface
