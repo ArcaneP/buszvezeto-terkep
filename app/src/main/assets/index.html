@@ -57,6 +57,7 @@ body.demo #spd{bottom:calc(172px + env(safe-area-inset-bottom))}
 body.prev #bottom,body.prev #btnRecenter,body.prev #spd,body.prev .drv,body.prev #ban2{display:none!important}
 body.drive #prev{display:none}
 body.prev #rbtns{bottom:calc(230px + env(safe-area-inset-bottom))}
+#ban1{cursor:pointer}
 #ban1.appr{background:#ffb300;color:#1a1200;justify-content:center;text-align:center}
 #ban1.appr .t b{font-size:28px}#ban1.appr .t small{opacity:.85}
 #apr{position:absolute;left:50%;top:42%;transform:translate(-50%,-50%) scale(.9);z-index:40;background:rgba(18,24,31,.94);color:#fff;border:3px solid #ffb300;border-radius:22px;padding:18px 26px;text-align:center;box-shadow:var(--shadow);opacity:0;pointer-events:none;transition:opacity .25s,transform .25s;max-width:86vw}
@@ -110,7 +111,7 @@ body.prev #rbtns{bottom:calc(230px + env(safe-area-inset-bottom))}
 .row.next{background:rgba(90,162,255,.18);border-left:4px solid var(--acc);padding-left:10px}.row.next .n b{color:var(--acc)}
 .sep{padding:6px 14px;background:var(--chip);font-size:12.5px;font-weight:700;color:var(--mut)}
 /* map dom bits */
-.pulsew{width:36px;height:36px}.pulse{width:100%;height:100%;border-radius:50%;border:3px solid #ffb300;background:rgba(255,179,0,.28);animation:pl 1.4s infinite}
+.pulsew{width:36px;height:36px;pointer-events:none}.me{pointer-events:none}.pulse{width:100%;height:100%;border-radius:50%;border:3px solid #ffb300;background:rgba(255,179,0,.28);animation:pl 1.4s infinite}
 @keyframes pl{0%{transform:scale(.55);opacity:1}100%{transform:scale(1.5);opacity:.1}}
 .stoplbl{background:#fff;color:#12202c;font-weight:800;font-size:13px;padding:3px 8px;border-radius:8px;box-shadow:0 1px 6px rgba(0,0,0,.55);white-space:nowrap;max-width:62vw;overflow:hidden;text-overflow:ellipsis;pointer-events:none}
 .stoplbl.nx{background:#ffb300}
@@ -421,7 +422,7 @@ map.on('click',e=>{
     return;
   }
   if(S.edit)return;
-  const f=map.queryRenderedFeatures([[e.point.x-16,e.point.y-16],[e.point.x+16,e.point.y+16]],{layers:['stops-circle']});
+  const f=map.queryRenderedFeatures([[e.point.x-24,e.point.y-24],[e.point.x+24,e.point.y+24]],{layers:['stops-circle']});
   if(f.length)openStopPopup(+f[0].properties.i);
 });
 let wantFlat=false;
@@ -792,7 +793,7 @@ function renderPrev(){
   const st=cur.stops,N=st.length,dur=st[N-1].a-st[0].d,tot=cur.tripKm[N-1]||0;
   $('#pT').textContent=fmtMin(dur);$('#pK').textContent=fmtKm(tot);
   $('#pS').textContent='Indulás '+hhmm(st[0].d)+' · érkezés '+hhmm(st[N-1].a)+' · '+N+' megálló'+(cur.legs.length>1?' · '+cur.legs.length+' busz':'');
-  $('#ban1').innerHTML='<div class="t"><small>Útvonal</small><b>'+esc(RAW.name)+'</b></div>';
+  $('#ban1').innerHTML='<div class="t"><small>Útvonal · koppints a váltáshoz ▾</small><b>'+esc(RAW.name)+'</b></div><div class="r"><span class="chip">▾</span></div>';
   estBanner();
   $('#btnGps').style.display=G.on?'none':'flex';
   document.body.classList.toggle('demo',DEMO.on);
@@ -1370,16 +1371,18 @@ function validate(R){
   return R;
 }
 async function geocodeMissing(R){
-  const miss=R.stops.filter(s=>typeof s.lat!=='number');let k=0;
+  // csak keresési kiindulópont a térképi buszikonokhoz – a megálló helye mindig a térképről jön
+  const miss=R.stops.filter(s=>typeof s.lat!=='number'||isNaN(s.lat));let k=0;const cache={};
+  const geo=async q=>{if(q in cache)return cache[q];let v=null;try{const r=await fetchT('https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=hu&q='+encodeURIComponent(q),15000);const j=await r.json();if(j[0])v=[+j[0].lat,+j[0].lon]}catch(e){}cache[q]=v;await sleep(1100);return v};
   for(const s of miss){
-    toast('Helyek keresése '+(++k)+'/'+miss.length+': '+s.n,60000);
-    try{
-      const q=s.n.replace(/\(.*?\)/g,' ').replace(/\s+/g,' ').trim()+', Magyarország';
-      const r=await fetchT('https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=hu&q='+encodeURIComponent(q),15000);
-      const j=await r.json();if(j[0]){s.lat=+(+j[0].lat).toFixed(5);s.lon=+(+j[0].lon).toFixed(5)}
-    }catch(e){}
-    await sleep(1100);
+    toast('Megállók környékének keresése '+(++k)+'/'+miss.length+': '+s.n,60000);
+    let v=await geo(s.n.replace(/\(.*?\)/g,' ').replace(/\s+/g,' ').trim()+', Magyarország');
+    if(!v){const town=s.n.split(/[ ,(]/)[0];if(town)v=await geo(town+', Magyarország')}
+    if(v){s.lat=+v[0].toFixed(5);s.lon=+v[1].toFixed(5)}
   }
+  // ami így sem lett meg: a szomszédok közé
+  R.stops.forEach((s,i)=>{if(typeof s.lat==='number'&&!isNaN(s.lat))return;let a=i-1;while(a>=0&&typeof R.stops[a].lat!=='number')a--;let b=i+1;while(b<R.stops.length&&typeof R.stops[b].lat!=='number')b++;
+    const A=R.stops[a],B=R.stops[b];if(A&&B){s.lat=(A.lat+B.lat)/2;s.lon=(A.lon+B.lon)/2}else if(A||B){s.lat=(A||B).lat;s.lon=(A||B).lon}});
   if(miss.length)R.est=1;
 }
 function sameGeo(a,b){return a&&b&&a.length===b.length&&a.every((s,i)=>s.lat===b[i].lat&&s.lon===b[i].lon)}
@@ -1440,29 +1443,45 @@ function menuAct(a){
     toast('Visszaállítva');
   }
 }
+function routeInfo(r){const st=r.stops||[],f=st[0]||{},l=st[st.length-1]||{};return (f.dep||f.arr||'')+(l.arr?' → '+l.arr:'')+' · '+st.length+' megálló'+(r.legs&&r.legs.length>1?' · '+r.legs.length+' busz':'')}
 function openRoutes(){
   const rs=allRoutes();
-  modal('Útvonalak',rs.map(r=>'<div class="rrow'+(r.id===RAW.id?' on':'')+'"><div class="rn"><b>'+esc(r.name)+'</b><small>'+esc(r.desc||'')+' · '+r.stops.length+' megálló</small></div><button class="btn" data-go="'+esc(r.id)+'">Megnyit</button>'+(BUILTIN.find(b=>b.id===r.id)?'':'<button class="btn red" data-del="'+esc(r.id)+'">🗑</button>')+'</div>').join('')+'<button class="btn sec" data-a="import">➕ Új útvonal</button>',
+  modal('Útvonal kiválasztása',
+   '<div class="help">Koppints egy útvonalra a betöltéshez. Új útvonalat JSON-nal adhatsz hozzá – mindegyik külön gombként megmarad itt.</div>'+
+   rs.map(r=>'<div class="rrow'+(r.id===RAW.id?' on':'')+'"><div class="rn" data-go="'+esc(r.id)+'" style="cursor:pointer"><b>'+(r.id===RAW.id?'✔ ':'🚌 ')+esc(r.name)+'</b><small>'+esc(routeInfo(r))+'</small></div>'+
+     (BUILTIN.find(b=>b.id===r.id)?'':'<button class="btn red" data-del="'+esc(r.id)+'" aria-label="Törlés">🗑</button>')+'</div>').join('')+
+   '<button class="btn" data-a="import" style="width:100%;padding:14px">➕ Új útvonal hozzáadása (JSON)</button>'+
+   '<button class="btn sec" data-a="exportall" style="width:100%;padding:12px">💾 Összes útvonal mentése fájlba</button>',
    body=>body.addEventListener('click',e=>{
-     const g=e.target.closest('[data-go]');if(g){closeModal();loadRoute(g.dataset.go);return}
+     const g=e.target.closest('[data-go]');if(g){closeModal();if(g.dataset.go!==RAW.id)loadRoute(g.dataset.go);return}
      const d=e.target.closest('[data-del]');if(d){if(confirm('Biztosan törlöd az útvonalat?')){delete store.routes[d.dataset.del];persist();if(RAW.id===d.dataset.del)loadRoute(BUILTIN[0].id);openRoutes()}return}
      if(e.target.closest('[data-a=import]'))openImport();
+     if(e.target.closest('[data-a=exportall]')){const all=allRoutes().map(r=>cleanRaw(r));const bl=new Blob([JSON.stringify(all,null,1)],{type:'application/json'});const l=document.createElement('a');l.href=URL.createObjectURL(bl);l.download='utvonalak.json';document.body.appendChild(l);l.click();setTimeout(()=>{URL.revokeObjectURL(l.href);l.remove()},500)}
    }));
 }
 function openImport(){
   modal('Új útvonal',
-   '<div class="help">Illessz be <b>JSON</b>-t (mentett útvonal), vagy soronként ezt a szöveges formát:<br><code># Útvonal neve<br>== 1. szakasz | 3261 busz<br>Megálló neve; km; érkezés; indulás; szélesség; hosszúság</code><br>Az átszállás: a következő szakasz (<code>== …</code>) első megállója legyen ugyanaz, mint az előző szakasz utolsója. A szélesség/hosszúság elhagyható – ekkor a megálló helyét az OpenStreetMap keresőjével próbálom megtalálni (internet kell, pontatlan lehet).</div>'+
+   '<div class="help"><b>JSON formátum</b> (egy útvonal vagy több útvonal listában <code>[ … ]</code>): <code>{"name":"…","stops":[{"n":"Megálló neve","arr":"07:16","dep":"07:17"}, …]}</code>. A koordináta (<code>lat</code>, <code>lon</code>) nem kötelező – a megálló helyét a térkép buszikonjaiból veszem. Nyomd meg a <b>Minta JSON</b> gombot egy példáért.<br><br>Vagy soronként ezt a szöveges formát:<br><code># Útvonal neve<br>== 1. szakasz | 3261 busz<br>Megálló neve; km; érkezés; indulás; szélesség; hosszúság</code><br>Az átszállás: a következő szakasz (<code>== …</code>) első megállója legyen ugyanaz, mint az előző szakasz utolsója. A szélesség/hosszúság elhagyható – ekkor a megálló helyét az OpenStreetMap keresőjével próbálom megtalálni (internet kell, pontatlan lehet).</div>'+
    '<textarea id="impTxt" placeholder="# Teszt útvonal\nVasútállomás; 0; 07:00; 07:05; 47.5; 19.05\nFő tér; 2.1; 07:12"></textarea>'+
-   '<div><button class="btn" id="impGo">Betöltés</button><label class="btn sec" style="display:inline-block">📁 Fájl<input type="file" id="impFile" accept=".json,.txt,application/json,text/plain" style="display:none"></label></div>',
+   '<div><button class="btn sec" id="impSample">📄 Minta JSON</button> <button class="btn" id="impGo">Hozzáadás</button><label class="btn sec" style="display:inline-block">📁 Fájl<input type="file" id="impFile" accept=".json,.txt,application/json,text/plain" style="display:none"></label></div>',
    body=>{
      $('#impFile',body).onchange=e=>{const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{$('#impTxt',body).value=r.result};r.readAsText(f)};
+     $('#impSample',body).onclick=()=>{$('#impTxt',body).value=JSON.stringify({name:'Pásztó → Buják',desc:'iskolai napokon',legs:[{name:'3261',info:'VOLÁN'}],stops:[{n:'Pásztó bejárati út',dep:'07:16'},{n:'Buják Újkúti bejárati út',arr:'07:40'},{n:'Buják Cserhátgyöngye',arr:'07:48'}]},null,1)};
      $('#impGo',body).onclick=async()=>{
        const t=$('#impTxt',body).value.trim();if(!t)return;
        try{
-         let R;if(t[0]==='{'||t[0]==='['){R=JSON.parse(t);if(Array.isArray(R))R=R[0]}else R=parseText(t);
-         closeModal();await geocodeMissing(R);validate(R);
-         if(!R.legs)R.legs=[{name:'1. szakasz',info:''}];
-         store.routes[R.id]=R;persist();loadRoute(R.id);toast('Útvonal betöltve: '+R.name,3500);
+         let list;if(t[0]==='{'||t[0]==='['){const j=JSON.parse(t);list=Array.isArray(j)?j:(Array.isArray(j.routes)?j.routes:[j])}else list=[parseText(t)];
+         closeModal();const names=[];let last=null;
+         for(const R0 of list){
+           const R=JSON.parse(JSON.stringify(R0));
+           if(!R.id||BUILTIN.find(b=>b.id===R.id))R.id='u'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+           await geocodeMissing(R);validate(R);
+           if(!R.legs||!R.legs.length)R.legs=[{name:'1. szakasz',info:''}];
+           store.routes[R.id]=cleanRaw(R);names.push(R.name);last=R.id;
+         }
+         persist();if(last)loadRoute(last);
+         toast(names.length===1?'Útvonal hozzáadva: '+names[0]:names.length+' útvonal hozzáadva',4000);
+         setTimeout(openRoutes,600);
        }catch(e){toast('Hiba: '+e.message,6000)}
      };
    });
@@ -1484,6 +1503,7 @@ function openEdit(){
 
 /* ============ wiring ============ */
 $('#btnMenu').onclick=openMenu;
+$('#ban1').addEventListener('click',()=>{if(S.mode==='prev')openRoutes()});
 $('#estX').onclick=()=>{settings.hideBanner=true;persist();$('#est').classList.remove('on')};
 $('#estGo').onclick=()=>{if(MATCHED)askMissing();else matchFromMap()};
 document.documentElement.dataset.theme=settings.theme==='dark'?'dark':'light';syncFollowUI();
