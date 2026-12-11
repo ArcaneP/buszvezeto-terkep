@@ -259,7 +259,7 @@ function persist(){store.settings=settings;LS.set(KEY,store)}
 let RAW=null,cur=null,lastModel=null,lastNext=-2,busy=false;
 const S={manual:null,edit:false,follow:false,mode:'prev',pick:null};
 const G={id:null,on:false,last:null,onRoute:false,cur:null,minD:1e12,dRoute:null,err:null};
-const DEMO={on:false,t:0,speed:60,paused:false,ts:0,head:0};
+const DEMO={hold:0,lastC:-1,seek:false,on:false,t:0,speed:60,paused:false,ts:0,head:0};
 const TEST={now:null};
 function nowMin(){if(DEMO.on)return DEMO.t;if(TEST.now!=null)return TEST.now;const d=new Date();return d.getHours()*60+d.getMinutes()+d.getSeconds()/60}
 
@@ -456,7 +456,35 @@ function updateMe(P,head){
 function removeMe(){if(meMk){meMk.remove();meMk=null}}
 /* vonal a legközelebbi megállóhoz (teszteléshez) */
 const NR={t:0,P:null,busy:false,key:''};
+function setNearStyle(drive){
+  if(!mapReady||!map.getLayer('near-line'))return;
+  map.setPaintProperty('near-line','line-color',drive?'#ffd600':'#ff9800');
+  map.setPaintProperty('near-line','line-width',drive?6:4);
+  map.setPaintProperty('near-line','line-dasharray',drive?[1,1.2]:[1.5,1.5]);
+}
+function nextLine(P){
+  const src=mapReady&&map.getSource('near'),m=lastModel;
+  setNearStyle(true);if(nearMk){nearMk.remove();nearMk=null}
+  const set=co=>{nearData={type:'FeatureCollection',features:co?[{type:'Feature',properties:{},geometry:{type:'LineString',coordinates:co}}]:[]};if(src)src.setData(nearData)};
+  if(!P||!m||m.fin||!cur){set(null);return}
+  const s=cur.stops[m.next];if(!s||s.miss||s.pend){set(null);return}
+  const tgt=s.alt?s.alt.reduce((a,q)=>hav(P,q)<hav(P,a)?q:a,s.alt[0]):[s.lat,s.lon];
+  // a buszút mentén: a saját útvonalvonalból vágom ki a darabot a következő megállóig
+  if(m.c>=0&&(m.src==='demo'||G.onRoute)){
+    const path=cur.path[m.c],pr=projPath(P,path);
+    const seg=slicePath(path,pr.along,pr.len).map(q=>[q[1],q[0]]);seg.unshift([P[1],P[0]]);seg.push([tgt[1],tgt[0]]);
+    set(seg);NR.P=null;return;
+  }
+  // útvonalon kívül: úttervezés az utcákon a következő megállóig
+  if(NR.busy||(NR.P&&NR.key===m.next+''&&hav(NR.P,P)<25&&Date.now()-NR.t<30000))return;
+  NR.busy=true;NR.t=Date.now();NR.P=P;NR.key=m.next+'';
+  fetchT('https://router.project-osrm.org/route/v1/driving/'+P[1].toFixed(6)+','+P[0].toFixed(6)+';'+tgt[1].toFixed(6)+','+tgt[0].toFixed(6)+'?overview=full&geometries=geojson',15000)
+   .then(r=>r.json()).then(j=>{if(j.code!=='Ok')throw 0;const co=j.routes[0].geometry.coordinates.slice();co.unshift([P[1],P[0]]);co.push([tgt[1],tgt[0]]);if(S.mode==='drive')set(co)})
+   .catch(()=>{NR.P=null}).finally(()=>{NR.busy=false});
+}
 function updateNear(P){
+  if(S.mode==='drive'){nextLine(P);return}
+  setNearStyle(false);if(NR.key&&NR.key[0]!=='n'){NR.key='n';NR.P=null}
   const src=()=>mapReady&&map.getSource('near');
   const clr=()=>{nearData={type:'FeatureCollection',features:[]};if(src())src().setData(nearData);if(nearMk){nearMk.remove();nearMk=null}NR.P=null};
   if(!P||!settings.near||!cur||S.edit){clr();return}
@@ -545,6 +573,7 @@ $('#pList').onclick=()=>openSheet();
 $('#pDemo').onclick=()=>startDemo();
 function setMode(m){S.mode=m;document.body.classList.toggle('prev',m==='prev');document.body.classList.toggle('drive',m==='drive')}
 function enterDrive(){
+  NR.P=null;NR.key='';setTimeout(()=>{const p=curPos();if(p)updateNear(p.P)},50);
   startCompass();setMode('drive');S.follow=true;wantFlat=false;closeSheet();syncFollowUI();
   const p=curPos();
   if(p)followCam(p.P,p.head,p.speed,true);
@@ -552,8 +581,10 @@ function enterDrive(){
   render();
 }
 function exitDrive(){
+  NR.P=null;NR.key='';
   if(DEMO.on)stopDemo();
   setMode('prev');S.follow=false;syncFollowUI();closeSheet();fitRoute();render();
+  const p=curPos();updateNear(p?p.P:null);
 }
 $('#sheetX').onclick=closeSheet;
 $('#sheet').addEventListener('click',e=>{
@@ -614,7 +645,7 @@ function feed(lat,lon,acc,heading,speed){
   if(COMP.on&&Date.now()-COMP.t<2000&&(speed==null||speed<2.2))heading=COMP.h;
   else if(speed!=null&&speed<1&&heading!=null&&prev)heading=meHead;   // álló járműnél ne ugráljon az irány
   G.last={P:P,acc:acc,t:Date.now(),speed:speed};
-  updateMe(P,heading);trackProgress(P,acc);updateNear(P);render();
+  updateMe(P,heading);trackProgress(P,acc);render();updateNear(P);
   if(!DEMO.on)followCam(P,heading,speed);
 }
 function trackProgress(P,acc){
@@ -675,7 +706,7 @@ function model(){
         if(now>=a.d-0.05){const tAt=a.d+m.f*segT;m.delay=now-tAt;m.countdown=Math.max(0,(1-m.f)*segT)}
         else m.countdown=b.a-now;
       }else if(src==='demo'||src==='time'){
-        m.f=clamp((now-a.d)/segT,0,1);m.countdown=b.a-now;m.atStop=now<a.d;
+        m.f=clamp((now-a.d)/segT,0,1);m.countdown=b.a-now;m.atStop=now<a.d||(src==='demo'&&DEMO.hold>performance.now());
         if(src==='demo')m.distNext=R.segLen[c]*(1-m.f);
         else if(fresh&&!G.onRoute){m.distNext=hav(G.last.P,[b.lat,b.lon]);m.straight=true}
       }else{m.countdown=b.a-now}
@@ -784,7 +815,7 @@ function renderMap(m){
 
 /* ============ demo ============ */
 function startDemo(){
-  DEMO.on=true;DEMO.paused=false;DEMO.ts=performance.now();
+  DEMO.on=true;DEMO.paused=false;DEMO.ts=performance.now();DEMO.lastC=-1;DEMO.seek=true;DEMO.hold=0;
   const st=cur.stops;DEMO.t=st[0].d-2;
   const sl=$('#dbSlider');sl.min=st[0].d-5;sl.max=st[st.length-1].a+2;sl.value=DEMO.t;
   $('#demobar').classList.add('on');$('#dbPlay').textContent='⏸';S.manual=null;setMode('drive');S.follow=true;syncFollowUI();closeSheet();
@@ -799,12 +830,16 @@ function stopDemo(){
 }
 $('#dbX').onclick=stopDemo;
 $('#dbPlay').onclick=()=>{DEMO.paused=!DEMO.paused;$('#dbPlay').textContent=DEMO.paused?'▶':'⏸'};
-$('#dbSlider').oninput=e=>{DEMO.t=+e.target.value;render()};
+$('#dbSlider').oninput=e=>{DEMO.t=+e.target.value;DEMO.seek=true;DEMO.hold=0;render()};
 $('#dbSpeed').onchange=e=>{DEMO.speed=+e.target.value};
 setInterval(()=>{
   if(DEMO.on){
     const ts=performance.now(),dt=(ts-DEMO.ts)/1000;DEMO.ts=ts;
-    if(!DEMO.paused){DEMO.t+=dt*DEMO.speed/60;const mx=+$('#dbSlider').max;if(DEMO.t>mx)DEMO.t=mx}
+    // demóban a busz megállónként pár másodpercig áll (az idő is megáll)
+    if(lastModel&&lastModel.src==='demo'&&lastModel.c>DEMO.lastC&&lastModel.c>=0&&!lastModel.fin&&!DEMO.seek){DEMO.hold=performance.now()+4000}
+    DEMO.lastC=lastModel?lastModel.c:-1;DEMO.seek=false;
+    const held=DEMO.hold>performance.now();$('#dbTime').style.color=held?'#ffb300':'';
+    if(!DEMO.paused&&!held){DEMO.t+=dt*DEMO.speed/60;const mx=+$('#dbSlider').max;if(DEMO.t>mx)DEMO.t=mx}
     $('#dbSlider').value=DEMO.t;$('#dbTime').textContent=hhmm(DEMO.t);
   }
   render();
@@ -1186,7 +1221,7 @@ const start=store.current&&getRaw(store.current)?store.current:BUILTIN[0].id;
 loadRoute(start);loadStyles();
 try{if(settings.wake&&navigator.wakeLock)setWake(true)}catch(e){}
 setTimeout(startGPS,600);
-window.BusApp={comp:()=>({COMP:COMP,started:compassStarted}),startGPS:startGPS,map:map,feed:feed,setNow:v=>{TEST.now=v;render()},model:()=>lastModel,route:()=>cur,reset:()=>{G.cur=null;G.last=null;G.onRoute=false;S.manual=null},demo:startDemo,demoT:v=>{DEMO.t=v;DEMO.paused=true;render()},state:()=>({G:G,S:S,DEMO:DEMO,ready:mapReady})};
+window.BusApp={comp:()=>({COMP:COMP,started:compassStarted}),startGPS:startGPS,map:map,feed:feed,setNow:v=>{TEST.now=v;render()},model:()=>lastModel,route:()=>cur,reset:()=>{G.cur=null;G.last=null;G.onRoute=false;S.manual=null},demo:startDemo,demoT:v=>{DEMO.t=v;DEMO.seek=true;DEMO.hold=0;DEMO.paused=true;render()},state:()=>({G:G,S:S,DEMO:DEMO,ready:mapReady})};
 })();
 </script>
 </body>
