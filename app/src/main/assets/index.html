@@ -319,7 +319,8 @@ const S={manual:null,edit:false,follow:false,mode:'prev',pick:null};
 const G={id:null,on:false,last:null,onRoute:false,cur:null,minD:1e12,dRoute:null,err:null};
 const DEMO={hold:0,lastC:-1,seek:false,on:false,t:0,speed:60,paused:false,ts:0,head:0};
 const TEST={now:null};
-function nowMin(){if(DEMO.on)return DEMO.t;if(TEST.now!=null)return TEST.now;const d=new Date();return d.getHours()*60+d.getMinutes()+d.getSeconds()/60}
+function realMin(){if(TEST.now!=null)return TEST.now;const d=new Date();return d.getHours()*60+d.getMinutes()+d.getSeconds()/60}
+function nowMin(){if(DEMO.on)return DEMO.t;return realMin()-(S.mode==='drive'?(S.shift||0):0)}
 
 /* ============ route preparation ============ */
 function fillTimes(st){
@@ -645,6 +646,10 @@ function setMode(m){if(m!=='prev')document.body.classList.remove('rdo');S.mode=m
 function enterDrive(){
   try{if(S.pick!=null)endPick()}catch(e){}closeModal();closeDrop();if(S.edit){S.edit=false;drawRoute()}
   NR.P=null;NR.key='';setTimeout(()=>{const p=curPos();if(p)updateNear(p.P)},50);
+  // menetrenden kívüli indulás (pl. próbaút délben egy hajnali járattal): a menetrendet mostanra tolom
+  {const st=cur.stops,now=realMin(),f=st[0].d,l=st[st.length-1].a;S.shift=0;
+   if(now<f-30||now>l+30){S.shift=now-f;toast('Menetrenden kívüli indulás – az időket mostanra toltam ('+hhmm(f)+' → '+hhmm(now)+')',5000)}
+   G.cur=null;G.minD=1e12;G.back=0;}
   startCompass();setMode('drive');S.follow=true;wantFlat=false;closeSheet();syncFollowUI();
   const p=curPos();
   if(p)followCam(p.P,p.head,p.speed,true);
@@ -652,6 +657,7 @@ function enterDrive(){
   render();
 }
 function exitDrive(){
+  S.shift=0;G.cur=null;
   NR.P=null;NR.key='';
   if(DEMO.on)stopDemo();
   setMode('prev');S.follow=false;syncFollowUI();closeSheet();fitRoute();render();
@@ -716,6 +722,7 @@ function feed(lat,lon,acc,heading,speed){
   if(COMP.on&&Date.now()-COMP.t<2000&&(speed==null||speed<2.2))heading=COMP.h;
   else if(speed!=null&&speed<1&&heading!=null&&prev)heading=meHead;   // álló járműnél ne ugráljon az irány
   G.last={P:P,acc:acc,t:Date.now(),speed:speed};
+  if(heading!=null&&!isNaN(heading)&&speed!=null&&speed>=2)G.head=heading;else if(speed!=null&&speed<1)G.head=null;
   updateMe(P,heading);trackProgress(P,acc);render();updateNear(P);
   if(!DEMO.on)followCam(P,heading,speed);
 }
@@ -731,11 +738,23 @@ function trackProgress(P,acc){
     for(let k=0;k<N-1;k++){if(ds[k]<=best+60){const mid=(st[k].d+st[k+1].a)/2;const sc=Math.abs(mid-now);if(sc<bs){bs=sc;bk=k}}}
     G.cur=bk;G.minD=1e12;
   }
+  // visszaállás: ha egy korábbi szakaszon haladsz MENETIRÁNYBAN (pl. visszafordulás után újra jó irányba),
+  // akkor onnan folytatom – 3 egymás utáni GPS-jel után
+  {let bk=-1,bd=1e9;const tol=Math.max(40,Math.min(acc,80));
+   for(let k=0;k<G.cur;k++){if(ds[k]<tol&&ds[k]<bd){bd=ds[k];bk=k}}
+   const curFar=ds[G.cur]>Math.max(60,tol)&&(G.cur+1>=N-1||ds[G.cur+1]>Math.max(60,tol));
+   let ok=false;
+   if(bk>=0&&curFar&&G.head!=null){const path=R.path[bk],pr=projPath(P,path);const a=pointAlong(path,Math.max(0,pr.along-15)),b=pointAlong(path,Math.min(pr.len,pr.along+15));if(hav(a,b)>5)ok=Math.abs(angDiff(bearing(a,b),G.head))<50}
+   if(ok){G.back=(G.back||0)+1;if(G.back>=3){G.cur=bk;G.minD=1e12;G.back=0}}else G.back=0;}
   const nx=G.cur+1;if(nx>=N)return;
   const d=st[nx].alt?Math.min.apply(0,st[nx].alt.map(q=>hav(P,q))):hav(P,[st[nx].lat,st[nx].lon]);G.minD=Math.min(G.minD,d);
   let adv=0;
   if(d<rad)adv=1;
-  else if(G.minD<350&&d>G.minD+Math.max(90,acc))adv=1;
+  // elhaladtál mellette: közel jártál, távolodsz, ÉS már a következő szakaszon vagy (nem csak visszafordultál)
+  else if(G.minD<200&&d>G.minD+Math.max(60,acc)){
+    if(nx<N-1){const pr=projPath(P,R.path[nx]);if(pr.d<Math.max(60,Math.min(acc,120))&&pr.along>40)adv=1}
+    else if(G.minD<120)adv=1;
+  }
   else if(nx+1<N){
     const q=[st[nx+1].lat,st[nx+1].lon],d2=hav(P,q);
     const sep=hav([st[nx].lat,st[nx].lon],q),fromCur=hav([st[G.cur].lat,st[G.cur].lon],q);
@@ -882,7 +901,7 @@ function renderBottom(m){
   if(m.fin)big='Végállomás';
   else if(m.c<0)big='Indulás '+hhmm(st[0].d);
   else big=fmtMin(Math.max(0,m.eta-m.now));
-  $('#binfo').innerHTML='<div class="b1"><span>'+esc(big)+'</span><span class="'+cls+'">'+txt+'</span></div><div class="b2">'+fmtKm(m.remKm)+' · célban '+hhmm(m.eta)+'</div>';
+  $('#binfo').innerHTML='<div class="b1"><span>'+esc(big)+'</span><span class="'+cls+'">'+txt+'</span></div><div class="b2">'+fmtKm(m.remKm)+' · célban '+hhmm(m.eta+(S.mode==='drive'&&!DEMO.on?(S.shift||0):0))+(S.shift&&S.mode==='drive'&&!DEMO.on?' · eltolt menetrend':'')+'</div>';
   $('#btnAuto').style.display=S.manual!=null?'':'none';
 }
 function renderList(m){
